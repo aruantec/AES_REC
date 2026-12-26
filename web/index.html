@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#24345c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AruanREC">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<title>AruanREC</title>
+<style>
+/* The upper field is a tally light: its colour is the state of the recorder. */
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#ffffff, #12151c); --raised: light-dark(#eef0f5, #1f242f);
+  --line: light-dark(#cdd3df, #38404f); --text: light-dark(#161a24, #eef1f7);
+  --soft: light-dark(#525b6e, #a9b2c3); --focus: light-dark(#1d56c9, #8db3ff);
+  --field: #24345c; --on: #ffffff; --dim: #b9c5e3; --tick: #46598a;
+}
+body.recording, body.stopping { --field: #c91f2e; --dim: #ffdcdc; --tick: #e4626c; }
+body.paused { --field: #f3b733; --on: #231800; --dim: #4c3700; --tick: #c98f13; }
+
+*, ::before { box-sizing: border-box; margin: 0; min-width: 0; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--ground); color: var(--text); min-height: 100dvh;
+  font: 1rem/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, sans-serif;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* Tally field with the clock and the keys */
+.field {
+  background: var(--field); color: var(--on); transition: background-color .25s;
+  min-height: 82dvh; display: flex; flex-direction: column;
+  padding: max(1rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
+    2rem max(1.25rem, env(safe-area-inset-left));
+}
+.field :focus-visible { outline-color: var(--on); }
+.top { display: flex; justify-content: space-between; gap: 1rem; }
+.top b { font-weight: 650; overflow-wrap: anywhere; }
+.top span { color: var(--dim); text-align: right; }
+.dial { position: relative; width: min(82vw, 44dvh, 23rem); aspect-ratio: 1; margin: auto; }
+.dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dial line { stroke: var(--tick); stroke-width: 1.5; stroke-linecap: round; }
+.dial line.on { stroke: var(--on); stroke-width: 2.1; }
+.face { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.time {
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-size: min(20vw, 10.6dvh, 5.6rem); font-weight: 350; line-height: 1.05;
+  font-variant-numeric: tabular-nums; letter-spacing: -.035em;
+}
+.time.long { font-size: min(15vw, 8dvh, 4.2rem); }
+.state { font-size: 1.2rem; font-weight: 650; }
+.facts { text-align: center; color: var(--dim); min-height: 3rem; margin-top: .5rem; font-variant-numeric: tabular-nums; }
+.keys { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; margin-top: 1.25rem; }
+.key { background: none; border: 0; padding: 0; display: grid; justify-items: center; align-content: start; gap: .5rem; font-weight: 650; border-radius: 1rem; }
+.key i { display: grid; place-items: center; border-radius: 50%; transition: transform .1s; }
+.key:active i { transform: scale(.94); }
+.key:disabled { opacity: .55; cursor: default; }
+#main { grid-column: 2; }
+#main i { width: 6.5rem; height: 6.5rem; border: 5px solid var(--on); }
+#main i::before { content: ""; width: 4.7rem; height: 4.7rem; border-radius: 50%; background: #ee3a45; transition: width .18s, height .18s, border-radius .18s; }
+.busy #main i::before { width: 2.5rem; height: 2.5rem; border-radius: .4rem; background: var(--on); }
+#side { grid-column: 3; justify-self: center; margin-top: 1.1rem; }
+#side i { width: 4.25rem; height: 4.25rem; border: 2px solid var(--on); }
+#side svg { width: 1.7rem; fill: currentColor; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Everything else */
+.panel { padding: 0 max(1.25rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left)); max-width: 44rem; margin: 0 auto; width: 100%; }
+.note { margin-top: 1.25rem; padding: .85rem 1rem; border-radius: .75rem; background: var(--raised); overflow-wrap: anywhere; }
+.note.bad { background: light-dark(#fde4e4, #4a1a20); }
+.tip { display: grid; gap: .75rem; justify-items: start; }
+.tip .plain { background: var(--ground); }
+.tabs { display: flex; gap: .25rem; margin: 1rem 0 1.5rem; border-bottom: 1px solid var(--line); }
+.tabs button { background: none; border: 0; padding: .75rem .9rem; font-weight: 600; color: var(--soft); border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.tabs button[aria-selected=true] { color: var(--text); border-color: currentColor; }
+.films, .phones { list-style: none; padding: 0; }
+.films li, .phones li { display: flex; align-items: center; gap: 1rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.films div, .phones span { flex: 1; overflow-wrap: anywhere; }
+.films b { font-weight: 600; display: block; }
+.soft { color: var(--soft); }
+.small { font-size: .92rem; }
+.plain { min-height: 2.75rem; padding: .3rem 1.1rem; border-radius: .7rem; border: 1px solid var(--line); background: var(--raised); font-weight: 600; flex: none; }
+.strong { background: var(--text); color: var(--ground); border-color: var(--text); }
+fieldset { border: 0; padding: 0; margin: 0 0 1.5rem; }
+legend, .label { padding: 0; margin-bottom: .45rem; display: block; font-weight: 600; }
+.choice { display: flex; background: var(--raised); border-radius: .8rem; padding: .25rem; }
+.choice label { flex: 1; position: relative; text-align: center; }
+.choice input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.choice span { display: grid; place-items: center; min-height: 2.6rem; padding: .25rem; border-radius: .6rem; }
+.choice input:checked + span { background: var(--text); color: var(--ground); font-weight: 650; }
+.choice input:disabled { cursor: default; }
+.choice input:disabled + span { opacity: .4; }
+.choice input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+.hint { color: var(--soft); font-size: .92rem; margin-top: .45rem; }
+.check { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3rem; cursor: pointer; border-top: 1px solid var(--line); }
+.check:last-of-type { border-bottom: 1px solid var(--line); margin-bottom: 1.5rem; }
+.check input { appearance: none; width: 3rem; height: 1.75rem; border-radius: 1rem; background: var(--line); position: relative; flex: none; cursor: pointer; transition: background-color .15s; }
+.check input::before { content: ""; position: absolute; width: 1.35rem; height: 1.35rem; left: .2rem; top: .2rem; border-radius: 50%; background: #fff; transition: left .15s; }
+.check input:checked { background: light-dark(#24345c, #7f9fe8); }
+.check input:checked::before { left: 1.45rem; }
+.line { display: flex; gap: .6rem; flex-wrap: wrap; }
+.line input { flex: 1 1 14rem; min-height: 2.75rem; padding: .3rem .8rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--ground); }
+.scan { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 0 0 1.5rem; align-items: center; }
+.scan svg { width: 13.5rem; background: #fff; border-radius: .8rem; flex: none; }
+.scan ol { flex: 1 1 14rem; padding-left: 1.25rem; }
+.scan li { margin-bottom: .6rem; }
+.phones { margin-bottom: 1.5rem; }
+.locked { padding: 22dvh 1.5rem; max-width: 27rem; margin: 0 auto; }
+.locked h1 { font-size: 2rem; font-weight: 650; line-height: 1.1; margin-bottom: 1rem; }
+
+@media (min-width: 46rem) {
+  #app { display: grid; grid-template-columns: minmax(20rem, 42%) 1fr; height: 100dvh; }
+  .field { min-height: 0; overflow-y: auto; }
+  .dial { width: min(33vw, 46dvh, 23rem); }
+  .time { font-size: min(8vw, 11dvh, 5.6rem); }
+  .time.long { font-size: min(6vw, 8.5dvh, 4.2rem); }
+  .panel { overflow-y: auto; margin: 0; padding: 0 max(2rem, 4vw) 2rem; max-width: 48rem; }
+}
+@media (min-width: 40rem) and (max-height: 30rem) {
+  .field { padding-bottom: 1rem; }
+  .facts { display: none; }
+  .keys { margin-top: .5rem; }
+  .key span { display: none; }
+  #main i { width: 5rem; height: 5rem; border-width: 4px; }
+  #main i::before { width: 3.5rem; height: 3.5rem; }
+  .busy #main i::before { width: 1.8rem; height: 1.8rem; }
+  #side { margin-top: .5rem; }
+  #side i { width: 4rem; height: 4rem; }
+}
+</style>
+</head>
+<body class="idle">
+<div class="locked" id="locked" hidden><h1></h1><p class="soft"></p></div>
+<main id="app" hidden>
+  <section class="field" aria-label="Recorder">
+    <div class="top"><b id="computer"></b><span id="link" role="status"></span></div>
+    <div class="dial">
+      <svg viewBox="-50 -50 100 100" aria-hidden="true" id="ticks"></svg>
+      <div class="face"><div class="time" id="time" role="timer">0:00</div><div class="state" id="state" role="status"></div></div>
+    </div>
+    <p class="facts" id="facts"></p>
+    <div class="keys">
+      <button class="key" id="main"><i></i><span></span></button>
+      <button class="key" id="side"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></i><span></span></button>
+    </div>
+  </section>
+  <section class="panel">
+    <p class="note" id="note" role="status" hidden></p>
+    <div class="note tip" id="tip" hidden><p></p><button class="plain">Got it</button></div>
+    <div class="tabs" role="tablist" id="tabs">
+      <button role="tab" id="t-films" aria-controls="p-films">Recordings</button>
+      <button role="tab" id="t-settings" aria-controls="p-settings">Settings</button>
+      <button role="tab" id="t-phones" aria-controls="p-phones" hidden>Phones</button>
+    </div>
+
+    <div role="tabpanel" id="p-films" aria-labelledby="t-films">
+      <p class="soft" id="none">Your recordings will be listed here.</p>
+      <ul class="films" id="films"></ul>
+      <p style="margin-top:1.25rem"><button class="plain" id="show" hidden>Open the folder</button></p>
+    </div>
+
+    <div role="tabpanel" id="p-settings" aria-labelledby="t-settings">
+      <p class="note" id="later" style="margin:0 0 1.5rem" hidden>Changes count from the next recording.</p>
+      <form id="form">
+        <fieldset data-name="source"><legend>What to record</legend><p class="hint" id="about"></p></fieldset>
+        <fieldset data-name="quality"><legend>Quality</legend><p class="hint" id="size"></p></fieldset>
+        <fieldset data-name="height"><legend>Picture size</legend></fieldset>
+        <fieldset data-name="rate"><legend>Frames per second</legend></fieldset>
+        <fieldset data-name="codec"><legend>Video format</legend><p class="hint" id="format"></p></fieldset>
+        <label class="check">Record the microphone on its own track<input type="checkbox" role="switch" name="microphone"></label>
+        <label class="check">Show the mouse pointer<input type="checkbox" role="switch" name="cursor"></label>
+      </form>
+      <label class="check" id="auto" hidden><span id="auto-name"></span><input type="checkbox" role="switch"></label>
+      <form id="folder" hidden>
+        <label class="label" for="path">Folder for recordings</label>
+        <div class="line"><input id="path" autocomplete="off" spellcheck="false"><button class="plain">Save</button></div>
+        <p class="hint" id="answer" role="status"></p>
+      </form>
+    </div>
+
+    <div role="tabpanel" id="p-phones" aria-labelledby="t-phones">
+      <p id="off" class="soft">Connections from your home network are switched off.</p>
+      <ul class="phones" id="list"></ul>
+      <button class="plain strong" id="invite">Connect a phone</button>
+      <div class="scan" id="scan" hidden>
+        <svg id="square" role="img" aria-label="Code to scan with the phone"></svg>
+        <ol>
+          <li>Connect your phone to the same network as this computer.</li>
+          <li>Scan the code with the camera of the phone and open the link.</li>
+          <li>Add the page to your home screen to have it like an app.</li>
+        </ol>
+      </div>
+      <p class="hint" id="once" hidden>The code works for one phone and for ten minutes.</p>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const CHOICES = {
+  source: [["screen", "Whole screen"], ["window", "Game only"]],
+  quality: [["small", "Small file"], ["good", "Good"], ["best", "Best"]],
+  height: [[0, "Original"], [1440, "1440p"], [1080, "1080p"]],
+  rate: [[30, "30"], [60, "60"], [120, "120"]],
+  codec: [["h264", "H.264"], ["hevc", "HEVC"], ["av1", "AV1"]],
+};
+const FORMATS = {
+  h264: "Plays everywhere.",
+  hevc: "About a third smaller than H.264. Most devices can play it.",
+  av1: "About half the size of H.264. Only newer devices and programs can play it.",
+};
+const ABOUT = {
+  screen: "Everything on the screen with the game, also messages that pop up.",
+  window: "Only the window in front. Start the recording while the game is open.",
+};
+const ICONS = { pause: "M6 4h4v16H6zM14 4h4v16h-4z", resume: "M7 4l13 8-13 8z" };
+const WORDS = { idle: "Ready", starting: "Starting", recording: "Recording", paused: "Paused", stopping: "Saving" };
+const FIELDS = { idle: "#24345c", starting: "#24345c", recording: "#c91f2e", stopping: "#c91f2e", paused: "#f3b733" };
+const RESERVE = 2 * 2 ** 30;
+
+let key = "", state = null, since = 0, version = null, tapped = -1000;
+
+for (let i = 0; i < 60; i++) {
+  const tick = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  const long = i % 5 === 0;
+  tick.setAttribute("y1", -48);
+  tick.setAttribute("y2", long ? -41 : -44);
+  tick.setAttribute("transform", `rotate(${i * 6})`);
+  $("ticks").append(tick);
+}
+
+function remember(value) {
+  key = value;
+  try { localStorage.setItem("key", value); } catch {}
+  // The key stays in the address, so an icon on the home screen keeps it.
+  history.replaceState(null, "", "/#key=" + value);
+}
+
+async function call(path, body, wait) {
+  const reply = await fetch(path, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { "X-Key": key },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(wait || 8000),
+  });
+  if (reply.status === 401) { locked(); throw new Error("locked"); }
+  if (!reply.ok) throw new Error(await reply.text());
+  return reply.json();
+}
+
+function locked(title, text) {
+  $("app").hidden = true;
+  $("locked").hidden = false;
+  $("locked").querySelector("h1").textContent = title || "This device is not connected";
+  $("locked").querySelector("p").textContent = text ||
+    "Open AruanREC on your computer, choose Phones, then “Connect a phone”, and scan the code.";
+}
+
+function clock(seconds) {
+  const all = Math.max(0, Math.floor(seconds)), two = n => String(n).padStart(2, "0");
+  const h = Math.floor(all / 3600), m = Math.floor(all / 60) % 60;
+  return h ? `${h}:${two(m)}:${two(all % 60)}` : `${m}:${two(all % 60)}`;
+}
+const amount = bytes => bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : Math.max(1, Math.round(bytes / 1e6)) + " MB";
+function span(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 1) return "less than a minute";
+  if (minutes < 120) return `about ${minutes} minutes`;
+  return minutes < 6000 ? `about ${Math.floor(minutes / 60)} hours` : "more than 100 hours";
+}
+const text = (id, value) => { if ($(id).textContent !== value) $(id).textContent = value; };
+function make(name, props, ...children) {
+  const node = Object.assign(document.createElement(name), props);
+  node.append(...children);
+  return node;
+}
+
+function tick() {
+  if (!state) return;
+  const { phase, seconds } = state.status;
+  const running = phase === "recording" ? (performance.now() - since) / 1000 : 0;
+  const now = phase === "idle" || phase === "starting" ? 0 : seconds + running;
+  text("time", clock(now));
+  $("time").classList.toggle("long", now >= 3600);
+  const lit = Math.floor(now) % 60 + (now > 0 ? 1 : 0);
+  [...$("ticks").children].forEach((line, i) => line.classList.toggle("on", i < lit));
+}
+setInterval(tick, 200);
+
+function show(next) {
+  state = next;
+  since = performance.now();
+  const s = next.status, busy = s.phase !== "idle";
+  document.body.className = s.phase + (busy && s.phase !== "starting" ? " busy" : "");
+  document.querySelector("[name=theme-color]").content = FIELDS[s.phase];
+  $("app").hidden = false;
+  $("locked").hidden = true;
+  text("computer", next.computer);
+  text("link", next.here ? "" : "Connected");
+  text("state", WORDS[s.phase]);
+  tick();
+
+  const free = s.free === null ? null : Math.max(0, s.free - RESERVE);
+  const room = free === null ? "" : span(free * 8 / next.bits);
+  const facts = [];
+  if (busy && s.width) facts.push(`${s.width} × ${s.height}, ${s.rate} fps`, amount(s.bytes) + (room && `, room for ${room}`));
+  else if (!busy) {
+    const wanted = CHOICES.source.find(([value]) => value === next.settings.source)[1];
+    facts.push(`${wanted}, ${next.settings.rate} fps`);
+    if (room) facts.push(`Room for ${room}`);
+  }
+  $("facts").replaceChildren(...facts.flatMap((fact, i) => i ? [make("br"), fact] : [fact]));
+
+  const main = $("main"), side = $("side");
+  main.lastElementChild.textContent = busy ? "Stop" : "Record";
+  main.disabled = s.phase === "starting" || s.phase === "stopping";
+  main.dataset.go = busy ? "stop" : "start";
+  side.hidden = s.phase !== "recording" && s.phase !== "paused";
+  side.dataset.go = s.phase === "paused" ? "resume" : "pause";
+  side.lastElementChild.textContent = s.phase === "paused" ? "Resume" : "Pause";
+  for (const button of [main, side]) button.setAttribute("aria-label", button.lastElementChild.textContent);
+  side.querySelector("path").setAttribute("d", ICONS[side.dataset.go]);
+
+  note(s);
+  films(next);
+  $("later").hidden = !busy;
+  for (const [name, value] of Object.entries(next.settings)) {
+    for (const input of $("form").querySelectorAll(`[name="${name}"]`)) {
+      input.checked = input.type === "checkbox" ? value : input.value === String(value);
+    }
+  }
+  for (const input of $("form").querySelectorAll("[name=codec]")) {
+    input.disabled = !next.codecs.includes(input.value) && !input.checked;
+  }
+  text("format", FORMATS[next.settings.codec]);
+  text("about", ABOUT[next.settings.source]);
+  text("size", `About ${Math.round(next.bits * 60 / 8e6)} MB per minute${busy ? "" : " when the screen is 4K"}`);
+  $("t-phones").hidden = $("auto").hidden = $("folder").hidden = $("show").hidden = !next.here;
+  if (next.here) here(next);
+}
+
+function note(s) {
+  const n = s.notice;
+  let line = "", bad = false;
+  if (n === "saved") line = `Saved, ${clock(s.seconds)} long.`;
+  else if (n === "sourceclosed") line = `The game was closed. The recording is saved, ${clock(s.seconds)} long.`;
+  else if (n === "diskfull") { line = "The disk is almost full, so the recording has ended. It is saved."; bad = true; }
+  else if (n) { line = n.failed; bad = true; }
+  if (line && s.lost > 0) line += ` The graphics card was too busy for at least ${s.lost} frames.`;
+  $("note").hidden = !line;
+  $("note").classList.toggle("bad", bad);
+  text("note", line);
+}
+
+function films(next) {
+  const running = next.status.phase === "idle" ? "" : (next.status.file || "").split(/[\\/]/).pop();
+  const list = next.films.filter(({ name }) => name !== running);
+  const known = JSON.stringify(list);
+  if ($("films").dataset.known === known) return;
+  $("films").dataset.known = known;
+  $("none").hidden = list.length > 0;
+  $("films").replaceChildren(...list.map(({ name, bytes }) => {
+    // The name begins with the date and the time.
+    const parts = /^(\d+)-(\d+)-(\d+) (\d+)-(\d+)-(\d+) ?(.*)\.mp4$/.exec(name);
+    let title = name, when = "";
+    if (parts) {
+      const [y, mo, d, h, mi, s] = parts.slice(1, 7).map(Number);
+      title = parts[7] || "Screen";
+      when = new Date(y, mo - 1, d, h, mi, s).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + ", ";
+    }
+    const row = make("li", {}, make("div", {}, make("b", { textContent: title }),
+      make("span", { className: "soft small", textContent: when + amount(bytes) })));
+    if (next.here) {
+      const play = make("button", { className: "plain", textContent: "Play" });
+      play.setAttribute("aria-label", `Play ${title}, ${when}`);
+      play.onclick = () => call("/api/play", { name }).catch(() => {});
+      row.append(play);
+    }
+    return row;
+  }));
+}
+
+function here(next) {
+  $("off").hidden = next.remote;
+  const names = JSON.stringify(next.phones);
+  if ($("list").dataset.names !== names) {
+    // A new phone has used the code.
+    if ($("list").dataset.names) scan(false);
+    $("list").dataset.names = names;
+    $("list").replaceChildren(...next.phones.map((name, phone) => {
+      const button = make("button", { className: "plain", textContent: "Remove" });
+      button.setAttribute("aria-label", "Remove " + name);
+      button.onclick = () => call("/api/forget", { phone, name }).catch(() => {});
+      return make("li", {}, make("span", { textContent: name }), button);
+    }));
+  }
+  if (!next.remote) $("invite").hidden = true;
+  text("auto-name", "Start with " + next.system);
+  $("auto").querySelector("input").checked = next.autostart;
+  if (document.activeElement !== $("path")) $("path").value = next.settings.folder;
+}
+
+function scan(open) {
+  $("scan").hidden = $("once").hidden = !open;
+  $("invite").hidden = open;
+}
+
+const tabs = [...$("tabs").children];
+function choose(tab, focus) {
+  for (const other of tabs) {
+    const chosen = other === tab;
+    other.setAttribute("aria-selected", chosen);
+    other.tabIndex = chosen ? 0 : -1;
+    $(other.getAttribute("aria-controls")).hidden = !chosen;
+  }
+  if (focus) tab.focus();
+}
+for (const tab of tabs) {
+  tab.onclick = () => choose(tab);
+  tab.onkeydown = ({ key }) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[key];
+    const open = tabs.filter(tab => !tab.hidden);
+    if (step) choose(open[(open.indexOf(tab) + step + open.length) % open.length], true);
+  };
+}
+choose(tabs[0]);
+
+for (const button of [$("main"), $("side")]) {
+  button.onclick = async () => {
+    // The second tap of a double tap would stop what the first has started.
+    if (performance.now() - tapped < 700) return;
+    tapped = performance.now();
+    button.disabled = true;
+    try { await call("/api/" + button.dataset.go, {}); navigator.vibrate?.(30); }
+    catch { text("link", "No answer"); }
+    button.disabled = false;
+  };
+}
+for (const field of $("form").querySelectorAll("fieldset")) {
+  const name = field.dataset.name;
+  const box = make("div", { className: "choice" }, ...CHOICES[name].map(([value, label]) =>
+    make("label", {}, make("input", { type: "radio", name, value }), make("span", { textContent: label }))));
+  field.querySelector("legend").after(box);
+}
+$("form").onsubmit = event => event.preventDefault();
+$("form").onchange = ({ target }) => {
+  const number = target.name === "rate" || target.name === "height";
+  const value = target.type === "checkbox" ? target.checked : number ? Number(target.value) : target.value;
+  call("/api/settings", { [target.name]: value }).catch(() => text("link", "Not saved"));
+};
+$("folder").onsubmit = async event => {
+  event.preventDefault();
+  try { await call("/api/settings", { folder: $("path").value.trim() }); text("answer", "Saved"); }
+  catch { text("answer", "Enter a complete path, for example E:\\Videos"); }
+};
+$("auto").onchange = ({ target }) => {
+  call("/api/autostart", { on: target.checked }).catch(() => {
+    target.checked = !target.checked;
+    text("link", "Not saved");
+  });
+};
+$("show").onclick = () => call("/api/show", {}).catch(() => {});
+$("invite").onclick = async () => {
+  try {
+    const { square } = await call("/api/invite", {});
+    const size = square.length + 8;
+    $("square").setAttribute("viewBox", `0 0 ${size} ${size}`);
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", square.flatMap((row, y) =>
+      [...row].map((dark, x) => dark === "1" ? `M${x + 4} ${y + 4}h1v1h-1z` : "")).join(""));
+    $("square").replaceChildren(path);
+    scan(true);
+    setTimeout(() => scan(false), 600000);
+  } catch (error) { text("off", error.message); $("off").hidden = false; }
+};
+
+function device() {
+  const agent = navigator.userAgent;
+  if (/iPhone/.test(agent)) return "iPhone";
+  if (/iPad/.test(agent)) return "iPad";
+  const model = /Android[^;)]*; ([^;)]+)/.exec(agent);
+  if (model) return model[1] === "K" ? "Android phone" : model[1].replace(/ Build.*/, "");
+  return "Browser";
+}
+
+// The router may give the computer a new address, but its name stays. So the
+// page moves to the name, if this phone understands it. Then an icon on the
+// home screen keeps working.
+async function settle({ here, name, id }) {
+  const icon = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (here || icon || !name) return;
+  if (location.hostname === name) {
+    return tip("name", "Add this page to your home screen now. This address keeps working, even if your router gives the computer a new one. Remove an older icon.");
+  }
+  try {
+    const home = `http://${name}:${location.port}`;
+    const reply = await fetch(home + "/api/hello", { signal: AbortSignal.timeout(6000) });
+    if ((await reply.json()).id !== id) throw new Error("another computer");
+    location.replace(`${home}/#key=${key}`);
+  } catch {
+    tip("number", "This phone cannot find the computer by its name. An icon on the home screen works until your router gives the computer a new address. To avoid that, let the router always give it the same one.");
+  }
+}
+
+function tip(kind, words) {
+  try { if (localStorage.getItem("tip") === kind) return; } catch {}
+  $("tip").firstElementChild.textContent = words;
+  $("tip").hidden = false;
+  $("tip").lastElementChild.onclick = () => {
+    $("tip").hidden = true;
+    try { localStorage.setItem("tip", kind); } catch {}
+  };
+}
+
+async function begin() {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  try { key = localStorage.getItem("key") || ""; } catch {}
+  if (hash.has("key")) remember(hash.get("key"));
+  if (hash.has("pair")) {
+    try { remember((await call("/api/pair", { code: hash.get("pair"), name: device() })).key); }
+    catch {
+      if (!key) {
+        return locked("This code no longer works",
+          "A code works for one phone and for ten minutes. Show a new one on your computer and scan it again.");
+      }
+    }
+  }
+  if (!key) return locked();
+  for (let first = true; ; ) {
+    try {
+      const next = await call("/api/state" + (version === null ? "" : "?after=" + version), undefined, 30000);
+      version = next.status.version;
+      show(next);
+      if (first) settle(next);
+      first = false;
+    } catch (error) {
+      if (error.message === "locked") return;
+      text("link", "Searching for the computer");
+      version = null;
+      await new Promise(done => setTimeout(done, 1500));
+    }
+  }
+}
+addEventListener("hashchange", () => location.reload());
+begin();
+</script>
+</body>
+</html>
