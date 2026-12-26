@@ -49,3 +49,9 @@ that delivers encoded pictures and sound blocks.
 - `server.rs` and `web/index.html` are the window and the phone remote
 
 `examples/scene.rs` shows a test picture and `examples/record.rs` records it.
+
+## License
+
+Copyright (c) 2026 aruantec
+
+AruanREC is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE).
