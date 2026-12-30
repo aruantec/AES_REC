@@ -6,8 +6,8 @@ use std::{
     io::{self, BufWriter},
     path::{Path, PathBuf},
     sync::{
-        Arc,
-        atomic::{AtomicU64, Ordering},
+        Arc, Condvar, Mutex,
+        atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc::Receiver,
     },
     time::{Duration, Instant},
@@ -53,6 +53,10 @@ pub struct Format {
 pub struct Counters {
     pub bytes: AtomicU64,
     pub lost: AtomicU64,
+    /// The local viewer takes one scaled frame. Never queue behind a slow UI.
+    pub want_monitor: AtomicBool,
+    pub monitor: Mutex<Option<Vec<u8>>>,
+    pub monitor_ready: Condvar,
 }
 
 /// Creates a new file and never touches an existing one.

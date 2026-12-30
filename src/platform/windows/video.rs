@@ -90,6 +90,8 @@ impl Video {
                 item,
                 window: target.window,
                 converter,
+                monitor: None,
+                last_monitor: Instant::now(),
                 encoder,
                 orders: own,
                 timeline,
@@ -160,12 +162,14 @@ fn prepare(
     let source = item
         .Size()
         .map_err(explain("The size of the picture is unknown"))?;
-    let size = settings.picture_size(source.Width.max(1) as u32, source.Height.max(1) as u32);
+    let crop = screen::Crop::for_target(target, settings.exclude_taskbar)?;
+    let (_, (width, height)) = crop.region(source.Width.max(1) as u32, source.Height.max(1) as u32);
+    let size = settings.picture_size(width, height);
     let stored = match settings.codec {
         Codec::Av1 if graphics.maker == AMD => av1::whole_blocks(size),
         _ => size,
     };
-    let converter = Converter::new(&graphics, stored, size, settings.rate)
+    let converter = Converter::new(&graphics, stored, size, crop, settings.rate, false)
         .map_err(explain("The graphics card has too little memory"))?;
     let plan = Plan {
         codec: settings.codec,
@@ -183,6 +187,8 @@ struct Run {
     /// The recorded window, if it is not the whole screen.
     window: Option<HWND>,
     converter: Converter,
+    monitor: Option<screen::Thumbnail>,
+    last_monitor: Instant,
     encoder: Encoder,
     orders: Sender<Order>,
     timeline: Arc<Timeline>,
@@ -223,6 +229,17 @@ impl Run {
         // Records until the end is ordered, even after an error. The control
         // answers an error with that order.
         loop {
+            if let Some(monitor) = &mut self.monitor {
+                if self.last_monitor.elapsed() > Duration::from_millis(500) {
+                    self.monitor = None;
+                    self.counters.monitor.lock().unwrap().take();
+                } else if let Some(pixels) = monitor.poll(&self.graphics)
+                    && let Ok(mut latest) = self.counters.monitor.try_lock()
+                {
+                    *latest = Some(pixels);
+                    self.counters.monitor_ready.notify_one();
+                }
+            }
             let order = match inbox.recv_timeout(Duration::from_millis(50)) {
                 Ok(order) => order,
                 Err(RecvTimeoutError::Timeout) => {
@@ -251,6 +268,9 @@ impl Run {
                 Order::Pause => {
                     self.held = None;
                     self.stream = None;
+                    self.monitor = None;
+                    self.counters.want_monitor.store(false, Ordering::Relaxed);
+                    self.counters.monitor.lock().unwrap().take();
                 }
                 Order::Resume => self
                     .open()
@@ -424,6 +444,23 @@ impl Run {
             return Ok(false);
         };
         self.converter.convert(frame, place)?;
+        // The visible PC viewer requests one frame at a time. Never start a
+        // second capture or touch the socket on the recording thread.
+        if self.counters.want_monitor.load(Ordering::Relaxed) {
+            self.counters.want_monitor.store(false, Ordering::Relaxed);
+            self.last_monitor = Instant::now();
+            if self.monitor.is_none() {
+                self.monitor = screen::Thumbnail::new(
+                    &self.graphics,
+                    self.converter.crop,
+                    screen::Thumbnail::DESKTOP,
+                )
+                .ok();
+            }
+            if let Some(monitor) = &mut self.monitor {
+                let _ = monitor.capture(&self.graphics, frame);
+            }
+        }
         if let Some(before) = self.last.replace(place) {
             self.uses[before] -= 1;
         }

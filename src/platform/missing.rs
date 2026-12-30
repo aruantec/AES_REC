@@ -44,6 +44,8 @@ pub fn codecs() -> &'static [crate::nal::Codec] {
 
 pub fn open(_: &str) {}
 
+pub fn cue(_: bool) {}
+
 pub const SYSTEM: &str = "the computer";
 
 pub fn network_name() -> Option<String> {

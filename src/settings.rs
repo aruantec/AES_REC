@@ -39,6 +39,10 @@ pub struct Settings {
     pub height: u32,
     pub cursor: bool,
     pub microphone: bool,
+    /// Screen capture only. Use the monitor's work area at the start of a take.
+    pub exclude_taskbar: bool,
+    pub sounds: bool,
+    pub keep_phone_awake: bool,
 }
 
 impl Default for Settings {
@@ -52,6 +56,9 @@ impl Default for Settings {
             height: 0,
             cursor: false,
             microphone: false,
+            exclude_taskbar: false,
+            sounds: true,
+            keep_phone_awake: true,
         }
     }
 }

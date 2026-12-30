@@ -1,13 +1,17 @@
 //! Recording with the tools of Windows: Graphics Capture for the picture,
 //! WASAPI for the sound and Media Foundation for both encoders.
 
+mod cues;
 mod encode;
+mod preview;
 mod screen;
 mod sound;
 mod system;
 mod video;
 
+pub use cues::cue;
 pub use encode::codecs;
+pub(crate) use preview::desktop_preview;
 pub use system::{
     SYSTEM, autostart, computer, config_folder, free_space, keep_awake, network_name, now, open,
     open_window, set_autostart, stamp, videos,

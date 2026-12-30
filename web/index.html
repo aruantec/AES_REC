@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#24345c">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#10161d">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,68 +13,131 @@
 <link rel="apple-touch-icon" href="/icon.png">
 <title>AruanREC</title>
 <style>
-/* The upper field is a tally light: its colour is the state of the recorder. */
-:root {
-  color-scheme: light dark;
-  --ground: light-dark(#ffffff, #12151c); --raised: light-dark(#eef0f5, #1f242f);
-  --line: light-dark(#cdd3df, #38404f); --text: light-dark(#161a24, #eef1f7);
-  --soft: light-dark(#525b6e, #a9b2c3); --focus: light-dark(#1d56c9, #8db3ff);
-  --field: #24345c; --on: #ffffff; --dim: #b9c5e3; --tick: #46598a;
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+:root { color-scheme:dark; --text:#edf4fa; --ground:#111a24; --raised:#aec4df12; --soft:#adc0d1; --focus:#83daff; --line:#c5dcef29; }
+body { margin:0; color:var(--text); font:14px/1.4 "Segoe UI Variable","Segoe UI",system-ui,sans-serif; background:#0d1219; }
+p,h1,ul { margin:0; }
+input,button { font:inherit; color:inherit; }
+main,#recorder { height:100dvh; }
+:focus-visible { outline:2px solid var(--focus); outline-offset:3px; }
+#recorder .rg {
+  --ice:#83daff; --fg:#edf4fa; --sub:#adc0d1; --hot:#ff676d; --green:#73e8b3;
+  --tint:color-mix(in srgb,var(--ice) 14%,transparent); --dial:var(--ice);
+  --pad:clamp(16px,2.4vw,36px);
+  height:100%; display:grid; grid-template-rows:auto minmax(0,1fr);
+  color:var(--fg); padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background:radial-gradient(ellipse at 2% -10%,#68778850,transparent 58%),radial-gradient(ellipse at 105% 107%,#6a76852b,transparent 50%),linear-gradient(135deg,#181e26,#0d1016 62%,#15191e);
 }
-body.recording, body.stopping { --field: #c91f2e; --dim: #ffdcdc; --tick: #e4626c; }
-body.paused { --field: #f3b733; --on: #231800; --dim: #4c3700; --tick: #c98f13; }
-
-*, ::before { box-sizing: border-box; margin: 0; min-width: 0; }
-[hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; }
-body {
-  background: var(--ground); color: var(--text); min-height: 100dvh;
-  font: 1rem/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, sans-serif;
+#recorder .rg button,#recorder .rg label{cursor:pointer;touch-action:manipulation}
+#recorder .rg button{font:inherit;color:inherit;margin:0;outline-offset:3px}
+#recorder .rg svg:where(:not(#square)){display:block;flex-shrink:0;width:19px;height:19px;stroke-width:1.75}
+#recorder .rg header,#recorder .rg .id,#recorder .connect,#recorder .source,#recorder .switchrow,#recorder .rg .cmd,#recorder .ind,#recorder .msg,#recorder .system,#recorder .rg .props{display:flex;align-items:center}
+#recorder .rg header{height:clamp(54px,9dvh,70px);padding:0 var(--pad);justify-content:space-between;border-bottom:1px solid var(--line);background:linear-gradient(110deg,#f3faff07,#10121630)}
+#recorder .rg .id{gap:10px;font-size:21px;font-weight:650;letter-spacing:-.75px}
+#recorder .rg .id em{font-style:normal;color:var(--ice);font-weight:550}
+#recorder .rg .logo{width:29px;height:29px;color:var(--ice);filter:drop-shadow(0 1px 4px var(--tint))}
+#recorder .connect{gap:7px;color:var(--sub);font-weight:500;font-size:12px}
+#recorder .connect:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px #58f9bc88}
+#recorder .monitor{border-radius:15px;position:relative;isolation:isolate;overflow:hidden;border:1px solid #d6ecff50;background:#070b0e;box-shadow:0 7px 17px #05090b47,0 0 20px #719ce513}
+#recorder .monitor canvas{width:100%;height:100%;display:block;object-fit:cover}
+#recorder .source{justify-content:space-between;padding:11px 1px 0;gap:5px}
+#recorder .system{gap:7px;font-size:13px;font-weight:500}
+#recorder .rg .system svg{color:var(--ice);width:16px;height:16px}
+#recorder .rg .props{font-size:12px;gap:7px;color:var(--sub)}
+#recorder .props b{font-weight:500;color:var(--fg)}
+#recorder .props i{height:3px;width:3px;background:var(--sub);border-radius:50%}
+#recorder .rg .msg{justify-content:center;gap:6px;font-size:12px;color:var(--sub);min-height:19px;margin:0}
+#recorder .rg .msg svg{width:14px;height:14px;color:var(--ice)}
+#recorder .actions{display:flex;gap:12px}
+#recorder .rg .cmd{height:52px;flex:1;justify-content:center;gap:10px;font-size:16px;font-weight:550;border-radius:40px;border:1px solid #d9e8f36e;background:linear-gradient(175deg,#606c7b70,#39424e8c 36%,#21262fe6 74%);box-shadow:0 3px 7px #05060955,inset 0 1px 1px #fff2;transition:filter .15s,transform .15s;white-space:nowrap}
+#recorder .rg .cmd svg{width:17px;height:17px;fill:currentColor}
+#recorder .rg .cmd:hover{filter:brightness(1.23)}
+#recorder .rg .cmd:active{transform:scale(.97)}
+#recorder .rg .red{border-color:#ff767b99;color:#fff4f4;background:linear-gradient(165deg,#ac465466,#5b222dbf 58%,#36161ef2);box-shadow:inset 0 1px 2px #fff1,0 2px 18px #f1313e16}
+#recorder .rg .red svg{width:15px;height:15px;color:var(--hot);filter:drop-shadow(0 0 6px #ff6a7266)}
+#recorder .rg .cmd.start{font-weight:600;background:linear-gradient(#fff2,#fff0 50%),linear-gradient(110deg,#9c2935,#771d29);border-color:#ff8d8e}
+#recorder .rg .cmd.start svg{color:#ffebed}
+#recorder .rg[data-mode=paused] .hold{color:var(--ice);border-color:var(--ice);background:linear-gradient(#fff2,#ffffff03),var(--tint)}
+#recorder .settings{border-top:1px solid var(--line);padding:clamp(3px,1dvh,10px) var(--pad);background:#8ac8ff04}
+#recorder .rg .switchrow{position:relative;gap:12px;min-height:49px;line-height:1.2;font-size:14px;font-weight:450;color:var(--fg);padding:3px 1px}
+#recorder .rg .switchrow + .switchrow{border-top:1px solid #b2c9ea14}
+#recorder .rg .switchrow svg{color:var(--sub);width:18px;height:18px}
+#recorder .rg input[type=checkbox]{appearance:none;display:block;width:40px;flex:0 0 40px;height:23px;border:1px solid #ffffff3d;border-radius:30px;background:#ffffff1a;position:relative;cursor:pointer;margin:0 0 0 auto;transition:background .18s;outline-offset:3px}
+#recorder .rg input[type=checkbox]:checked{background:var(--ice);border-color:var(--ice)}
+#recorder .rg input[type=checkbox]:after{content:"";display:block;width:17px;height:17px;position:absolute;left:2px;top:2px;background:#edf6ff;border-radius:50%;box-shadow:0 1px 4px #0005;transition:transform .18s}
+#recorder .rg input[type=checkbox]:checked:after{background:#10202a;transform:translateX(17px)}
+/* Main uses the whole viewport. Only the current page can scroll. */
+#recorder .panel { display:grid; grid-template-rows:minmax(0,1fr) auto; min-height:0; min-width:0; }
+#recorder [role=tabpanel] { grid-area:1/1; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#92acc55c transparent; }
+#recorder #p-main { display:grid; grid-template-rows:minmax(270px,1fr) auto auto auto; }
+#recorder .body { display:grid; grid-template-columns:minmax(0,1.67fr) minmax(254px,1fr); gap:var(--pad); padding:clamp(12px,3dvh,28px) var(--pad); }
+#recorder .preview { display:flex; flex-direction:column; justify-content:center; min-width:0; min-height:0; container-type:size; }
+#recorder .monitor { width:100%; aspect-ratio:16/9; max-height:calc(100% - 32px); }
+#recorder .source { flex:none; }
+#recorder .transport { display:grid; grid-template-rows:minmax(0,1fr) auto auto; min-width:0; text-align:center; gap:clamp(5px,1.65dvh,17px); }
+#recorder .actions { width:100%; max-width:32rem; justify-self:center; }
+#recorder .rg .cmd { height:clamp(44px,8.5dvh,56px); }
+/* Eclipse. The glass, index marks and rim stay fixed. Only the light and
+   its trail rotate, together on a single layer. */
+#recorder .rg[data-mode=recording],#recorder .rg[data-mode=stopping] { --dial:#ff596a; }
+#recorder .rg[data-mode=paused] { --dial:#ffca77; }
+#recorder .rg[data-mode=saved] { --dial:var(--green); }
+#recorder .dial { container-type:size; display:grid; place-items:center; min-height:0; overflow:clip; }
+#recorder .face { position:relative; width:min(100cqw,100cqh,380px); aspect-ratio:1; container-type:inline-size;
+  background:radial-gradient(closest-side,transparent 55%,color-mix(in srgb,var(--dial) 9%,transparent) 83%,transparent); }
+#recorder .face:before { content:""; position:absolute; inset:6.8%; border-radius:50%;
+  background:radial-gradient(ellipse 75% 57% at 20% 5%,#acc8ef18,transparent 80%),
+    radial-gradient(ellipse at 75% 105%,color-mix(in srgb,var(--dial) 10%,transparent),transparent 51%),
+    linear-gradient(133deg,#151b24,#090d14 73%,#171d26);
+  box-shadow:0 6px 12px #02040885,inset 0 2px 1px #ecf8ff1a,inset 0 -2px 2px #cee4ff0d,inset 0 0 15px #01030999; }
+#recorder #ticks,#recorder .sweep { position:absolute; inset:0; width:100%; height:100%; border-radius:50%; }
+#ticks line { stroke:#96aec26b; stroke-width:1.2; stroke-linecap:round; }
+#ticks line:nth-child(2n+1) { stroke:#c0d0e0a3; stroke-width:1.5; }
+#ticks line:nth-child(10n+1) { stroke:#e2edf8db; stroke-width:2.1; }
+#recorder .rim,#recorder .sweep:before,#recorder .sweep:after { content:""; position:absolute; inset:0; border-radius:50%; }
+#recorder .rim { background:conic-gradient(from 38deg,#3943513b,#fff8 11%,#44475370 16%,#37394957 29%,#b5c6e270 42%,#4649543d 56%,#dce9ff8c 76%,#272c3730 85%,#3943513b);
+  mask:radial-gradient(closest-side,transparent 85.65%,#000 86.1% 86.25%,transparent 86.75%); }
+#recorder .sweep:before { background:conic-gradient(transparent 25%,var(--dial) 99.9%,transparent);
+  mask:radial-gradient(closest-side,transparent 81%,#0007 91.6%,transparent); }
+#recorder .sweep:after { background:conic-gradient(transparent 69deg,color-mix(in srgb,var(--dial) 35%,transparent) 181deg,
+    var(--dial) 302deg,color-mix(in srgb,var(--dial) 23%,white) 359.8deg,transparent);
+  mask:radial-gradient(closest-side,transparent 90.3%,#000 90.8% 92.4%,transparent 92.9%); }
+#recorder .sweep i { position:absolute; left:49%; top:3.2%; z-index:1; width:2%; aspect-ratio:1; background:white; border-radius:50%;
+  box-shadow:0 0 0 .45cqw var(--dial),0 0 1.4cqw .6cqw var(--dial),0 0 3cqw 1cqw color-mix(in srgb,var(--dial) 45%,transparent); }
+#recorder .rg[data-mode=ready] .sweep { opacity:.42; }
+#recorder .rg[data-mode=ready] .sweep i,#recorder .rg[data-mode=ready] .sweep:before { display:none; }
+#recorder .ind { position:absolute; left:0; right:0; top:33%; gap:2cqw; justify-content:center; text-transform:uppercase;
+  letter-spacing:.19em; font-size:clamp(9px,2.9cqw,16px); font-weight:620; line-height:1.2; color:var(--dial); }
+#recorder .ind:before { content:""; background:currentColor; border-radius:50%; width:max(5px,1.7cqw); aspect-ratio:1; box-shadow:0 0 10px currentColor; }
+#recorder .rg[data-mode=paused] .ind:before { border-radius:0; width:max(6px,2cqw); aspect-ratio:4/5; box-shadow:none;
+  background:linear-gradient(90deg,currentColor 34%,transparent 34% 66%,currentColor 66%); }
+#recorder .rg[data-mode=saved] .ind { font-size:clamp(8px,2.9cqw,16px); letter-spacing:.06em; }
+#recorder .clock { position:absolute; top:49%; left:0; right:0; transform:translateY(-50%); display:flex; align-items:center;
+  justify-content:center; font-size:15.5cqw; font-weight:325; font-variant-numeric:tabular-nums; letter-spacing:-.064em; line-height:1.14; }
+#recorder .clock span { min-width:1.06em; }
+#recorder .clock b { position:relative; width:.3em; color:transparent; }
+#recorder .clock b:before,#recorder .clock b:after { content:""; position:absolute; top:35%; left:38%; width:.069em; aspect-ratio:1; border-radius:50%; background:#a7bacb; }
+#recorder .clock b:after { top:69%; }
+#recorder .signal { position:absolute; left:32%; top:63%; width:36%; height:7%; display:flex; align-items:center; justify-content:center; gap:.55cqw;
+  mask:linear-gradient(90deg,#0004,#000 45% 55%,#0004); }
+#recorder .signal i { width:.58cqw; height:100%; border-radius:10px; background:var(--dial); transform:scaleY(.1); }
+#recorder .rg:is([data-mode=recording],[data-mode=paused],[data-mode=stopping]) .signal i {
+  animation:rec-wave 1.6s ease-in-out infinite paused; animation-delay:var(--delay); }
+#recorder .rg[data-mode=recording] .face.moving .signal i { animation-play-state:running; }
+@keyframes rec-wave {
+  0%,100% { transform:scaleY(.12) } 13% { transform:scaleY(.48) } 27% { transform:scaleY(.19) }
+  43% { transform:scaleY(.95) } 56% { transform:scaleY(.28) } 72% { transform:scaleY(.58) } 87% { transform:scaleY(.2) }
 }
-button, input { font: inherit; color: inherit; }
-button { cursor: pointer; touch-action: manipulation; }
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-
-/* Tally field with the clock and the keys */
-.field {
-  background: var(--field); color: var(--on); transition: background-color .25s;
-  min-height: 82dvh; display: flex; flex-direction: column;
-  padding: max(1rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
-    2rem max(1.25rem, env(safe-area-inset-left));
-}
-.field :focus-visible { outline-color: var(--on); }
-.top { display: flex; justify-content: space-between; gap: 1rem; }
-.top b { font-weight: 650; overflow-wrap: anywhere; }
-.top span { color: var(--dim); text-align: right; }
-.dial { position: relative; width: min(82vw, 44dvh, 23rem); aspect-ratio: 1; margin: auto; }
-.dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.dial line { stroke: var(--tick); stroke-width: 1.5; stroke-linecap: round; }
-.dial line.on { stroke: var(--on); stroke-width: 2.1; }
-.face { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
-.time {
-  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  font-size: min(20vw, 10.6dvh, 5.6rem); font-weight: 350; line-height: 1.05;
-  font-variant-numeric: tabular-nums; letter-spacing: -.035em;
-}
-.time.long { font-size: min(15vw, 8dvh, 4.2rem); }
-.state { font-size: 1.2rem; font-weight: 650; }
-.facts { text-align: center; color: var(--dim); min-height: 3rem; margin-top: .5rem; font-variant-numeric: tabular-nums; }
-.keys { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; margin-top: 1.25rem; }
-.key { background: none; border: 0; padding: 0; display: grid; justify-items: center; align-content: start; gap: .5rem; font-weight: 650; border-radius: 1rem; }
-.key i { display: grid; place-items: center; border-radius: 50%; transition: transform .1s; }
-.key:active i { transform: scale(.94); }
-.key:disabled { opacity: .55; cursor: default; }
-#main { grid-column: 2; }
-#main i { width: 6.5rem; height: 6.5rem; border: 5px solid var(--on); }
-#main i::before { content: ""; width: 4.7rem; height: 4.7rem; border-radius: 50%; background: #ee3a45; transition: width .18s, height .18s, border-radius .18s; }
-.busy #main i::before { width: 2.5rem; height: 2.5rem; border-radius: .4rem; background: var(--on); }
-#side { grid-column: 3; justify-self: center; margin-top: 1.1rem; }
-#side i { width: 4.25rem; height: 4.25rem; border: 2px solid var(--on); }
-#side svg { width: 1.7rem; fill: currentColor; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-
-/* Everything else */
-.panel { padding: 0 max(1.25rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left)); max-width: 44rem; margin: 0 auto; width: 100%; }
+#recorder .settings { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(12px,3vw,64px); }
+#recorder .rg .switchrow { font-size:clamp(12px,1.55vw,15px); gap:clamp(6px,1vw,12px); border:0; }
+#recorder .rg .switchrow:nth-child(2) { order:-1; }
+#recorder .rg .switchrow + .switchrow { border-top:0; }
+#recorder .waiting { position:absolute; inset:0; display:grid; place-content:center; text-align:center; padding:16px; font-size:13px; color:var(--sub); }
+#recorder .rg .session { background:var(--tint); border:1px solid var(--line); padding:6px 12px; color:var(--dial); font-size:12px;
+  font-variant-numeric:tabular-nums; border-radius:20px; white-space:nowrap; }
+#recorder .session:not([hidden]) + .connect { display:none; }
+@media(prefers-reduced-motion:reduce){#recorder .rg *{animation:none!important;transition:none!important}}
 .note { margin-top: 1.25rem; padding: .85rem 1rem; border-radius: .75rem; background: var(--raised); overflow-wrap: anywhere; }
 .note.bad { background: light-dark(#fde4e4, #4a1a20); }
 .tip { display: grid; gap: .75rem; justify-items: start; }
@@ -91,7 +154,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .plain { min-height: 2.75rem; padding: .3rem 1.1rem; border-radius: .7rem; border: 1px solid var(--line); background: var(--raised); font-weight: 600; flex: none; }
 .strong { background: var(--text); color: var(--ground); border-color: var(--text); }
 fieldset { border: 0; padding: 0; margin: 0 0 1.5rem; }
-legend, .label { padding: 0; margin-bottom: .45rem; display: block; font-weight: 600; }
+legend, .panel label.label { padding: 0; margin-bottom: .45rem; display: block; font-weight: 600; }
 .choice { display: flex; background: var(--raised); border-radius: .8rem; padding: .25rem; }
 .choice label { flex: 1; position: relative; text-align: center; }
 .choice input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
@@ -103,10 +166,6 @@ legend, .label { padding: 0; margin-bottom: .45rem; display: block; font-weight:
 .hint { color: var(--soft); font-size: .92rem; margin-top: .45rem; }
 .check { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3rem; cursor: pointer; border-top: 1px solid var(--line); }
 .check:last-of-type { border-bottom: 1px solid var(--line); margin-bottom: 1.5rem; }
-.check input { appearance: none; width: 3rem; height: 1.75rem; border-radius: 1rem; background: var(--line); position: relative; flex: none; cursor: pointer; transition: background-color .15s; }
-.check input::before { content: ""; position: absolute; width: 1.35rem; height: 1.35rem; left: .2rem; top: .2rem; border-radius: 50%; background: #fff; transition: left .15s; }
-.check input:checked { background: light-dark(#24345c, #7f9fe8); }
-.check input:checked::before { left: 1.45rem; }
 .line { display: flex; gap: .6rem; flex-wrap: wrap; }
 .line input { flex: 1 1 14rem; min-height: 2.75rem; padding: .3rem .8rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--ground); }
 .scan { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 0 0 1.5rem; align-items: center; }
@@ -117,59 +176,160 @@ legend, .label { padding: 0; margin-bottom: .45rem; display: block; font-weight:
 .locked { padding: 22dvh 1.5rem; max-width: 27rem; margin: 0 auto; }
 .locked h1 { font-size: 2rem; font-weight: 650; line-height: 1.1; margin-bottom: 1rem; }
 
-@media (min-width: 46rem) {
-  #app { display: grid; grid-template-columns: minmax(20rem, 42%) 1fr; height: 100dvh; }
-  .field { min-height: 0; overflow-y: auto; }
-  .dial { width: min(33vw, 46dvh, 23rem); }
-  .time { font-size: min(8vw, 11dvh, 5.6rem); }
-  .time.long { font-size: min(6vw, 8.5dvh, 4.2rem); }
-  .panel { overflow-y: auto; margin: 0; padding: 0 max(2rem, 4vw) 2rem; max-width: 48rem; }
+
+#recorder .connect { min-width:0; margin-left:12px; }
+#recorder .connect:before { flex:none; }
+#recorder .connect span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+#recorder .connect.local:before { background:var(--ice); box-shadow:0 0 7px #83daff66; }
+#recorder .connect.offline:before { background:var(--hot); box-shadow:none; }
+#recorder .tabs { grid-area:2/1; margin:0; border-top:1px solid var(--line); border-bottom:0; gap:0; background:#090e1599; }
+#recorder .tabs button { flex:1; min-height:clamp(48px,8dvh,62px); font-size:14px; font-weight:550; color:var(--sub);
+  padding:0 6px; border-bottom:0; border-top:2px solid transparent; outline-offset:-4px; }
+#recorder .tabs button:hover { color:var(--ice); background:#83daff08; }
+#recorder .tabs button[aria-selected=true] { border-color:var(--ice); color:var(--ice); background:linear-gradient(var(--tint),#83daff04); }
+#recorder .panel [role=tabpanel]:not(#p-main) { padding:var(--pad); }
+#recorder #p-main > .note { margin-inline:var(--pad); }
+#recorder .films,#recorder .phones { margin-top:0; }
+#recorder fieldset { min-width:0; }
+#recorder #form { display:grid; column-gap:var(--pad); align-items:start; }
+@media (min-width:800px) {
+  #recorder #form { grid-template-columns:1fr 1fr; }
+  #recorder #form fieldset:first-of-type,#recorder #form .check { grid-column:1/-1; }
 }
-@media (min-width: 40rem) and (max-height: 30rem) {
-  .field { padding-bottom: 1rem; }
-  .facts { display: none; }
-  .keys { margin-top: .5rem; }
-  .key span { display: none; }
-  #main i { width: 5rem; height: 5rem; border-width: 4px; }
-  #main i::before { width: 3.5rem; height: 3.5rem; }
-  .busy #main i::before { width: 1.8rem; height: 1.8rem; }
-  #side { margin-top: .5rem; }
-  #side i { width: 4rem; height: 4rem; }
+#recorder .panel .strong { color:var(--ground); background:var(--ice); }
+#recorder .plain:hover { border-color:var(--ice); }
+#recorder .note { margin:0 0 12px; }
+#recorder .hint,#recorder .small { font-size:13px; }
+#recorder #facts { font-size:12px; margin:0 0 12px; }
+#recorder #square { height:auto; max-width:100%; fill:black; }
+#recorder .scan { justify-content:center; }
+#recorder .choice { font-size:13px; }
+#recorder .line input { min-width:0; font-size:16px; }
+#recorder .rg button:disabled,#recorder .switchrow:has(:disabled) { cursor:default; opacity:.54; }
+#recorder .rg input:disabled { cursor:default; }
+#recorder .props { white-space:nowrap; }
+#recorder .monitor #picture { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
+#recorder .monitor #picture { background:#070b0e; object-fit:contain; }
+#recorder .msg .info { overflow-wrap:anywhere; }
+@media (max-width:719px) and (orientation:portrait), (max-width:579px) {
+  #recorder .rg { --pad:clamp(12px,4vw,22px); }
+  #recorder #p-main { grid-template-rows:minmax(399px,1fr) auto auto auto; }
+  #recorder .body { grid-template-columns:1fr; grid-template-rows:minmax(0,.82fr) minmax(0,1.18fr); gap:9px; padding:12px var(--pad); }
+  #recorder .monitor { height:calc(100% - 25px); max-height:none; aspect-ratio:auto; }
+  #recorder .source { padding-top:6px; }
+  #recorder .transport { gap:6px; }
+  #recorder .settings { display:block; padding-block:0; }
+  #recorder .rg .switchrow { font-size:14px; gap:10px; min-height:clamp(42px,5.7dvh,52px); }
+  #recorder .rg .switchrow + .switchrow { border-top:1px solid #b2c9ea14; }
+  #recorder .rg .cmd { height:48px; }
+  #recorder .tabs button { font-size:13px; }
+  #recorder .rg .props { gap:5px; }
+  #recorder .rg .id { font-size:19px; gap:7px; }
+  #recorder .rg .session { padding:6px 8px; font-size:11px; }
+}
+@media (max-width:355px) {
+  #recorder .rg .source { flex-wrap:wrap; }
+  #recorder .rg .system,#recorder .rg .props { font-size:11px; }
+  #recorder .rg .actions { gap:8px; }
+  #recorder .rg .cmd { font-size:14px; }
+}
+@media (min-width:580px) and (max-height:490px) {
+  #recorder .rg header { height:42px; }
+  #recorder .tabs button { min-height:40px; }
+  #recorder .rg .switchrow { min-height:40px; }
+  #recorder #p-main { grid-template-rows:minmax(238px,1fr) auto auto auto; }
+  #recorder .body { padding-block:8px; }
+  #recorder .transport { gap:4px; }
+}
+/* Size the remote dial from the available width. Let Main scroll the
+   switches below the controls instead of shrinking the dial to fit them. */
+#recorder .rg.phone .monitor { display:none; }
+#recorder .rg.phone #p-main { container-type:size; grid-template-rows:minmax(max-content,1fr) auto auto auto; }
+#recorder .rg.phone .body { grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr; gap:6px; padding:6px 0 8px; }
+#recorder .rg.phone .preview { container-type:normal; }
+#recorder .rg.phone .source { padding:0; width:100%; max-width:32rem; margin-inline:auto; }
+#recorder .rg.phone .preview,#recorder .rg.phone .actions,#recorder .rg.phone .msg { padding-inline:var(--pad); }
+#recorder .rg.phone .transport { grid-template-rows:1fr auto auto; gap:clamp(6px,1.1dvh,12px); }
+#recorder .rg.phone .dial { place-self:center; width:min(100cqw,1080px); aspect-ratio:1; overflow-clip-margin:10px; }
+#recorder .rg.phone .face { width:100cqw; }
+.wake-video { position:fixed; top:0; left:0; width:2px; height:2px; pointer-events:none; opacity:.01; }
+@media (orientation:landscape) and (min-width:520px) {
+  #recorder .rg.phone .body { grid-template-columns:minmax(0,1.2fr) minmax(246px,1fr); grid-template-rows:auto 1fr auto; padding:8px var(--pad) 8px 0; }
+  #recorder .rg.phone .preview,#recorder .rg.phone .actions,#recorder .rg.phone .msg { padding-inline:0; }
+  #recorder .rg.phone .transport { display:contents; }
+  #recorder .rg.phone .dial { grid-area:1/1/-1/2; width:min(100%,calc(100cqh - 16px),1080px); }
+  #recorder .rg.phone .preview { grid-area:1/2; }
+  #recorder .rg.phone .msg { grid-area:2/2; }
+  #recorder .rg.phone .actions { grid-area:3/2; }
 }
 </style>
 </head>
 <body class="idle">
 <div class="locked" id="locked" hidden><h1></h1><p class="soft"></p></div>
 <main id="app" hidden>
-  <section class="field" aria-label="Recorder">
-    <div class="top"><b id="computer"></b><span id="link" role="status"></span></div>
-    <div class="dial">
-      <svg viewBox="-50 -50 100 100" aria-hidden="true" id="ticks"></svg>
-      <div class="face"><div class="time" id="time" role="timer">0:00</div><div class="state" id="state" role="status"></div></div>
-    </div>
-    <p class="facts" id="facts"></p>
-    <div class="keys">
-      <button class="key" id="main"><i></i><span></span></button>
-      <button class="key" id="side"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></i><span></span></button>
-    </div>
-  </section>
-  <section class="panel">
+<div id="recorder">
+<div class="rg phone" data-mode="ready">
+<header>
+ <div class="id"><svg class="logo" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M12 3H8a5 5 0 0 0-5 5v4m0 8v4a5 5 0 0 0 5 5h4m8 0h4a5 5 0 0 0 5-5v-4m0-8V8a5 5 0 0 0-5-5h-4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="16" cy="16" r="8" fill="#ff626c"/><circle cx="13.8" cy="13" r="3" fill="#ff9e9c" opacity=".6"/></svg><span>Aruan<em>REC</em></span></div>
+ <button type="button" class="session" hidden aria-label="Return to recording"></button>
+ <div class="connect"><span id="link" role="status"></span></div>
+</header>
+<section class="panel">
+  <div class="tabs" role="tablist" aria-label="AruanREC" id="tabs">
+    <button role="tab" id="t-main" aria-controls="p-main">Main</button>
+    <button role="tab" id="t-films" aria-controls="p-films">Recordings</button>
+    <button role="tab" id="t-settings" aria-controls="p-settings">Settings</button>
+    <button role="tab" id="t-phones" aria-controls="p-phones" hidden>Phones</button>
+  </div>
+  <div role="tabpanel" id="p-main" aria-labelledby="t-main">
+<div class="body">
+ <div class="preview">
+  <div class="monitor" role="group" aria-label="Live capture preview">
+   <span class="waiting" hidden>Opening preview…</span>
+   <canvas id="picture" width="960" height="540" hidden></canvas>
+  </div>
+  <div class="source"><span class="system"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V5q0-2 2-2ZM12 17v4M8 21h8"/></svg><span id="source"></span></span><span class="props"><b id="resolution"></b><i></i><span id="rate"></span><i></i><span id="codec"></span></span></div>
+ </div>
+ <div class="transport">
+  <div class="dial"><div class="face">
+   <svg viewBox="-200 -200 400 400" aria-hidden="true" id="ticks" fill="none">
+    <circle r="190" stroke="#9cc8ff" stroke-width=".7" opacity=".18"/>
+    <circle r="183.2" stroke="#b5cbe4" stroke-width="2.4" opacity=".15"/>
+    <circle r="171.5" stroke="#030711" stroke-width="2" opacity=".8"/>
+    <circle r="167" stroke="#dbeefc" stroke-width=".7" opacity=".1"/>
+    <g></g>
+   </svg>
+   <div class="rim" aria-hidden="true"></div>
+   <div class="sweep" aria-hidden="true"><i></i></div>
+   <div class="ind" aria-live="polite">Ready</div>
+   <div class="clock" role="timer"><span>00</span><b>:</b><span>00</span><b>:</b><span>00</span></div>
+   <div class="signal" aria-hidden="true"></div>
+  </div></div>
+  <div class="msg"><span class="awake"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></span><span class="sleep" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z"/></svg></span><span class="disk" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v11H3ZM8 13l3 3 5-5"/></svg></span><span class="info"></span></div>
+  <div class="actions">
+   <button type="button" class="cmd hold"><span class="pa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4v16H5ZM15 4h4v16h-4Z"/></svg></span><span class="go" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l13 8-13 8Z"/></svg></span><span class="label">Pause</span></button>
+   <button type="button" class="cmd red finish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v14H5Z"/></svg>Stop</button>
+   <button type="button" class="cmd red start" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z"/></svg>Start recording</button>
+  </div>
+ </div>
+</div>
+<div class="settings">
+ <label class="switchrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16q2 0 2 2v14q0 2-2 2H4q-2 0-2-2V5q0-2 2-2ZM2 15h20"/></svg>Exclude taskbar<input type="checkbox" role="switch" name="exclude_taskbar"></label>
+ <label class="switchrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3ZM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg>Start &amp; stop sounds<input type="checkbox" role="switch" name="sounds" checked></label>
+ <label class="switchrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2h10q1 0 1 1v18q0 1-1 1H7q-1 0-1-1V3q0-1 1-1ZM11 19h2"/></svg>Keep phone awake<input type="checkbox" role="switch" name="keep_phone_awake" checked></label>
+</div>
     <p class="note" id="note" role="status" hidden></p>
     <div class="note tip" id="tip" hidden><p></p><button class="plain">Got it</button></div>
-    <div class="tabs" role="tablist" id="tabs">
-      <button role="tab" id="t-films" aria-controls="p-films">Recordings</button>
-      <button role="tab" id="t-settings" aria-controls="p-settings">Settings</button>
-      <button role="tab" id="t-phones" aria-controls="p-phones" hidden>Phones</button>
-    </div>
-
+  </div>
     <div role="tabpanel" id="p-films" aria-labelledby="t-films">
+      <p class="soft" id="facts"></p>
       <p class="soft" id="none">Your recordings will be listed here.</p>
       <ul class="films" id="films"></ul>
       <p style="margin-top:1.25rem"><button class="plain" id="show" hidden>Open the folder</button></p>
     </div>
 
     <div role="tabpanel" id="p-settings" aria-labelledby="t-settings">
-      <p class="note" id="later" style="margin:0 0 1.5rem" hidden>Changes count from the next recording.</p>
+      <p class="note" id="later" style="margin:0 0 1.5rem" hidden>These settings apply to the next recording.</p>
       <form id="form">
         <fieldset data-name="source"><legend>What to record</legend><p class="hint" id="about"></p></fieldset>
         <fieldset data-name="quality"><legend>Quality</legend><p class="hint" id="size"></p></fieldset>
@@ -202,6 +362,8 @@ legend, .label { padding: 0; margin-bottom: .45rem; display: block; font-weight:
       <p class="hint" id="once" hidden>The code works for one phone and for ten minutes.</p>
     </div>
   </section>
+</div>
+</div>
 </main>
 <script>
 "use strict";
@@ -222,21 +384,10 @@ const ABOUT = {
   screen: "Everything on the screen with the game, also messages that pop up.",
   window: "Only the window in front. Start the recording while the game is open.",
 };
-const ICONS = { pause: "M6 4h4v16H6zM14 4h4v16h-4z", resume: "M7 4l13 8-13 8z" };
 const WORDS = { idle: "Ready", starting: "Starting", recording: "Recording", paused: "Paused", stopping: "Saving" };
-const FIELDS = { idle: "#24345c", starting: "#24345c", recording: "#c91f2e", stopping: "#c91f2e", paused: "#f3b733" };
 const RESERVE = 2 * 2 ** 30;
 
 let key = "", state = null, since = 0, version = null, tapped = -1000;
-
-for (let i = 0; i < 60; i++) {
-  const tick = document.createElementNS("http://www.w3.org/2000/svg", "line");
-  const long = i % 5 === 0;
-  tick.setAttribute("y1", -48);
-  tick.setAttribute("y2", long ? -41 : -44);
-  tick.setAttribute("transform", `rotate(${i * 6})`);
-  $("ticks").append(tick);
-}
 
 function remember(value) {
   key = value;
@@ -259,6 +410,9 @@ async function call(path, body, wait) {
 
 function locked(title, text) {
   $("app").hidden = true;
+  stopDial();
+  syncAwake();
+  closePreview();
   $("locked").hidden = false;
   $("locked").querySelector("h1").textContent = title || "This device is not connected";
   $("locked").querySelector("p").textContent = text ||
@@ -284,51 +438,409 @@ function make(name, props, ...children) {
   return node;
 }
 
-function tick() {
-  if (!state) return;
-  const { phase, seconds } = state.status;
-  const running = phase === "recording" ? (performance.now() - since) / 1000 : 0;
-  const now = phase === "idle" || phase === "starting" ? 0 : seconds + running;
-  text("time", clock(now));
-  $("time").classList.toggle("long", now >= 3600);
-  const lit = Math.floor(now) % 60 + (now > 0 ? 1 : 0);
-  [...$("ticks").children].forEach((line, i) => line.classList.toggle("on", i < lit));
+const ui = document.querySelector(".rg");
+const q = selector => ui.querySelector(selector);
+const clockParts = [...ui.querySelectorAll(".clock span")];
+const face = q(".face"), ticks = q("#ticks g"), bars = q(".signal"), sessionButton = q(".session");
+for (let i = 0; i < 120; i++) {
+  const mark = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  mark.setAttribute("y1", -160);
+  mark.setAttribute("y2", i % 10 === 0 ? -148 : i % 2 === 0 ? -153.7 : -157);
+  mark.setAttribute("transform", "rotate(" + i * 3 + ")");
+  ticks.append(mark);
 }
-setInterval(tick, 200);
+// Decorative activity animation. No audio samples are sent to the remote.
+for (let i = 0; i < 33; i++) {
+  const bar = document.createElement("i");
+  bar.style.setProperty("--delay", -(i * 197 + i * i * 17) % 1600 + "ms");
+  bars.append(bar);
+}
+const rotation = q(".sweep").animate([{transform:"rotate(0turn)"}, {transform:"rotate(1turn)"}],
+  { duration:60000, iterations:Infinity });
+rotation.pause();
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let online = false, pending = null, wakeMessage = "", wakeSession, previewSession, audio;
+const live = () => ["recording", "paused"].includes(state?.status.phase);
+const saved = () => ["saved", "sourceclosed", "diskfull"].includes(state?.status.notice);
+
+function stopDial() {
+  if (rotation.playState === "paused") return;
+  rotation.pause();
+  face.classList.remove("moving");
+}
+
+function tick() {
+  if (!state || document.hidden || $("app").hidden) return;
+  const { phase, seconds } = state.status;
+  const delta = online && phase === "recording" ? (performance.now() - since) / 1000 : 0;
+  const elapsed = seconds + delta;
+  const now = Math.floor(elapsed);
+  const away = $("p-main").hidden;
+  sessionButton.hidden = !away || phase === "idle";
+  if (!sessionButton.hidden) sessionButton.textContent = WORDS[phase] + " · " + clock(now);
+  if (away) { stopDial(); return; }
+  if (online && phase === "recording" && !reducedMotion.matches) {
+    if (rotation.playState !== "running") {
+      rotation.play();
+      face.classList.add("moving");
+    }
+    if (Math.abs(rotation.currentTime - elapsed * 1000) > 100) rotation.currentTime = elapsed * 1000;
+  } else {
+    stopDial();
+    const position = reducedMotion.matches ? 0 : elapsed * 1000;
+    if (rotation.currentTime !== position) rotation.currentTime = position;
+  }
+  const fields = [Math.floor(now / 3600), Math.floor(now / 60) % 60, now % 60];
+  clockParts.forEach((node, i) => {
+    const value = String(fields[i]).padStart(2, "0");
+    if (node.textContent !== value) node.textContent = value;
+  });
+}
+let ticking = setInterval(tick, 250);
+
+// Windows plays its own cues outside the recording. Mobile browsers need
+// an initial gesture to unlock audio, even when the PC starts the take.
+function unlockAudio() {
+  if (!state || state.here || !state.settings.sounds) return;
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state !== "running") audio.resume().catch(() => {});
+  } catch {}
+}
+document.addEventListener("pointerdown", unlockAudio);
+document.addEventListener("keydown", unlockAudio);
+function cue(start) {
+  if (state.here || !state.settings.sounds || audio?.state !== "running") return;
+  const osc = audio.createOscillator(), gain = audio.createGain(), t = audio.currentTime;
+  osc.frequency.setValueAtTime(start ? 515 : 820, t);
+  osc.frequency.linearRampToValueAtTime(start ? 930 : 395, t + .125);
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(.17, t + .008);
+  gain.gain.exponentialRampToValueAtTime(.0001, t + .18);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(t);
+  osc.stop(t + .2);
+}
+
+function info() {
+  if (!state) return;
+  const { here, status: s, settings } = state;
+  const awake = settings.keep_phone_awake;
+  q(".awake").hidden = !live() || !awake;
+  q(".sleep").hidden = !live() || awake;
+  q(".disk").hidden = !saved();
+  q(".info").textContent = !online ? "Reconnecting to the recorder…" :
+    saved() ? "Saved on " + state.computer + " · " + amount(s.bytes) :
+    s.phase === "starting" ? "Preparing capture…" :
+    s.phase === "stopping" ? "Finishing the file…" :
+    !live() ? "Ready to capture" :
+    !awake ? "Phone can sleep" :
+    here ? "Keep phone awake enabled" : wakeMessage || "Requesting screen wake lock…";
+}
+
+// A session lasts across pauses. CaptureStream generates one local frame per
+// second for browsers on HTTP, without any screen capture or network traffic.
+async function holdScreen(signal) {
+  const report = message => {
+    if (!signal.aborted) { wakeMessage = message; info(); }
+  };
+  if (navigator.wakeLock?.request) {
+    try {
+      const lock = await navigator.wakeLock.request("screen");
+      if (signal.aborted) { await lock.release(); return; }
+      if (!lock.released) {
+        signal.addEventListener("abort", () => lock.release().catch(() => {}), { once:true });
+        lock.addEventListener("release", () => {
+          if (signal.aborted) return;
+          report("Tap to keep the screen awake");
+          document.addEventListener("pointerdown", () => {
+            wakeSession.abort();
+            wakeSession = null;
+            syncAwake();
+          }, { once:true, signal });
+        }, { once:true });
+        report("Phone screen stays on");
+        return;
+      }
+    } catch {}
+  }
+  if (signal.aborted) return;
+  try {
+    const player = make("video", { muted:true, playsInline:true, disablePictureInPicture:true, disableRemotePlayback:true });
+    player.setAttribute("aria-hidden", "true");
+    // The local HTTP wake fallback has no dependency on a desktop preview.
+    const tile = make("canvas", { width:2, height:2 });
+    const stream = tile.captureStream(1);
+    const brush = tile.getContext("2d");
+    let i = 0;
+    const paint = () => {
+      brush.fillStyle = (++i % 2) ? "#0c173c" : "#0d173c";
+      brush.fillRect(0, 0, 1, 1);
+    };
+    const timer = setInterval(paint, 1000);
+    signal.addEventListener("abort", () => {
+      clearInterval(timer);
+      player.pause();
+      player.srcObject = null;
+      stream.getTracks().forEach(track => track.stop());
+      player.remove();
+    }, { once:true });
+    player.className = "wake-video";
+    document.body.append(player);
+    player.srcObject = stream;
+    function retry() {
+      if (signal.aborted) return;
+      report("Tap to keep the screen awake");
+      document.addEventListener("pointerdown", play, { once:true, signal });
+    }
+    function play() {
+      paint();
+      player.play().then(() => report("Keep awake · compatibility mode")).catch(retry);
+    }
+    player.addEventListener("pause", retry, { signal });
+    play();
+  } catch { report("Keep awake unavailable in this browser"); }
+}
+function syncAwake() {
+  const wanted = state && !state.here && state.settings.keep_phone_awake &&
+    !$("app").hidden && !document.hidden && (live() || state.status.phase === "starting");
+  if (!wanted) {
+    wakeSession?.abort();
+    wakeSession = null;
+    wakeMessage = "";
+  } else if (!wakeSession) {
+    wakeSession = new AbortController();
+    holdScreen(wakeSession.signal);
+  }
+  info();
+}
+
+// Only the desktop window opens a preview stream.
+const picture = $("picture");
+const waiting = q(".waiting");
+const monitorVisible = () => online && state && !document.hidden && !$("app").hidden && !$("p-main").hidden;
+function closePreview() {
+  previewSession?.abort();
+  previewSession = null;
+  picture.hidden = true;
+  if (state?.here) picture.getContext("2d").clearRect(0, 0, picture.width, picture.height);
+  waiting.hidden = !state?.here;
+}
+function syncPreview() {
+  if (!monitorVisible()) {
+    if (previewSession) closePreview();
+    return;
+  }
+  if (!state.here || previewSession) return;
+  waiting.hidden = false;
+  waiting.textContent = "Opening preview…";
+  previewSession = new AbortController();
+  desktopPreview(previewSession.signal);
+}
+
+// Tag 3 carries packed NV12. Chromium handles colour conversion directly,
+// without a JS pixel loop. Only present the newest complete frame per refresh.
+async function desktopPreview(signal) {
+  const context = picture.getContext("2d", {alpha:false});
+  const {width, height} = picture;
+  const format = {
+    format:"NV12", codedWidth:width, codedHeight:height, timestamp:0,
+    colorSpace:{primaries:"bt709", transfer:"bt709", matrix:"bt709", fullRange:false}
+  };
+  if (!window.VideoFrame) {
+    waiting.textContent = "Desktop preview requires a browser with WebCodecs.";
+    return;
+  }
+  let writing = new Uint8Array(width * height * 3 / 2);
+  let ready = new Uint8Array(writing.length);
+  let scheduled = 0;
+  function discard() {
+    cancelAnimationFrame(scheduled);
+    scheduled = 0;
+  }
+  signal.addEventListener("abort", discard, {once:true});
+  function present() {
+    scheduled = 0;
+    if (signal.aborted || !monitorVisible()) return;
+    format.timestamp = Math.round(performance.now() * 1000);
+    let frame;
+    try {
+      frame = new VideoFrame(ready, format);
+      context.drawImage(frame, 0, 0);
+      picture.hidden = false;
+      waiting.hidden = true;
+    } catch {
+      picture.hidden = true;
+      waiting.hidden = false;
+      waiting.textContent = "This browser cannot display the desktop preview.";
+      previewSession?.abort();
+    } finally { frame?.close(); }
+  }
+  while (!signal.aborted) {
+    let reader;
+    try {
+      const response = await fetch("/api/desktop", { headers:{ "X-Key":key }, signal });
+      if (!response.ok) throw new Error("Desktop preview unavailable");
+      reader = response.body.getReader();
+      let offset = -1;
+      while (!signal.aborted) {
+        const { done, value } = await reader.read();
+        if (done || signal.aborted) break;
+        let at = 0;
+        while (at < value.length) {
+          if (offset < 0) {
+            const tag = value[at++];
+            if (tag === 0) continue;
+            if (tag === 2) {
+              discard();
+              picture.hidden = true;
+              waiting.hidden = false;
+              waiting.textContent = state.settings.source === "window" ? "Waiting for a game window…" : "Waiting for the display…";
+              continue;
+            }
+            if (tag !== 3) throw new Error("Unknown preview format");
+            offset = 0;
+          }
+          const count = Math.min(value.length - at, writing.length - offset);
+          writing.set(value.subarray(at, at + count), offset);
+          offset += count;
+          at += count;
+          if (offset === writing.length) {
+            [ready, writing] = [writing, ready];
+            if (!scheduled) scheduled = requestAnimationFrame(present);
+            offset = -1;
+          }
+        }
+      }
+    } catch {
+      if (signal.aborted) return;
+    } finally { reader?.cancel().catch(() => {}); }
+    if (signal.aborted) return;
+    discard();
+    picture.hidden = true;
+    waiting.hidden = false;
+    waiting.textContent = "Reconnecting preview…";
+    await new Promise(done => setTimeout(done, 1000));
+  }
+}
+
+function background() {
+  clearInterval(ticking);
+  stopDial();
+  wakeSession?.abort();
+  wakeSession = null;
+  wakeMessage = "";
+  if (previewSession) closePreview();
+}
+function foreground() {
+  if (document.hidden) return;
+  clearInterval(ticking);
+  ticking = setInterval(tick, 250);
+  tick();
+  syncAwake();
+  syncPreview();
+}
+document.addEventListener("visibilitychange", () => document.hidden ? background() : foreground());
+addEventListener("pagehide", background);
+addEventListener("pageshow", foreground);
+
+const quick = [...ui.querySelectorAll(".settings input")];
+const saving = new Map();
+function controls() {
+  const s = state.status, idle = s.phase === "idle", paused = s.phase === "paused";
+  q(".start").hidden = !(idle || s.phase === "starting");
+  q(".finish").hidden = !q(".start").hidden;
+  q(".hold").hidden = !live();
+  q(".hold .label").textContent = paused ? "Resume" : "Pause";
+  q(".pa").hidden = paused;
+  q(".go").hidden = !paused;
+  for (const button of ui.querySelectorAll(".cmd")) {
+    button.disabled = !!pending || !online || (!idle && !live());
+  }
+  const settings = state.settings;
+  const format = s.width && !idle ? s : settings;
+  const game = format.source === "window";
+  const cut = game || (saving.get("exclude_taskbar") ?? format.exclude_taskbar);
+  text("source", game ? "Game only" : "Display");
+  text("resolution", format === s ? s.width + " × " + s.height : settings.height ? settings.height + "p" : "Original");
+  text("rate", format.rate + " fps");
+  text("codec", CHOICES.codec.find(([value]) => value === format.codec)[1]);
+  for (const input of quick) {
+    const crop = input.name === "exclude_taskbar";
+    input.checked = saving.get(input.name) ?? (crop ? !game && cut : settings[input.name]);
+    input.disabled = !online || saving.has(input.name) || (crop && (game || !idle || !!pending));
+    if (crop) input.closest("label").title = game ? "Game only already excludes the taskbar" :
+      !idle ? "Set the capture area before starting" : "Crop to the display work area";
+  }
+  syncPreview();
+}
+
+function offline() {
+  online = false;
+  stopDial();
+  text("link", "Reconnecting…");
+  q(".connect").classList.add("offline");
+  if (state) { controls(); info(); }
+}
+async function send(action) {
+  // Avoid a double tap landing on Stop as soon as the Start button changes.
+  if (!online || pending || performance.now() - tapped < 500) return;
+  tapped = performance.now();
+  pending = state.status.phase;
+  controls();
+  try {
+    await call("/api/" + action, {});
+    navigator.vibrate?.(25);
+    // The command is queued. The long poll confirms the actual transition.
+  } catch {
+    pending = null;
+    offline();
+  }
+}
+q(".start").onclick = () => send("start");
+q(".finish").onclick = () => send("stop");
+q(".hold").onclick = () => send(state.status.phase === "paused" ? "resume" : "pause");
+for (const input of quick) {
+  input.onchange = async () => {
+    const value = input.checked;
+    saving.set(input.name, value);
+    controls();
+    try {
+      await call("/api/settings", { [input.name]:value });
+      state.settings[input.name] = value;
+      syncAwake();
+    } catch {
+      text("link", "Not saved");
+    } finally { saving.delete(input.name); controls(); }
+  };
+}
 
 function show(next) {
+  const previous = online ? state?.status.phase : null;
   state = next;
+  online = true;
   since = performance.now();
   const s = next.status, busy = s.phase !== "idle";
-  document.body.className = s.phase + (busy && s.phase !== "starting" ? " busy" : "");
-  document.querySelector("[name=theme-color]").content = FIELDS[s.phase];
+  if (pending !== s.phase || since - tapped > 5000) pending = null;
   $("app").hidden = false;
   $("locked").hidden = true;
-  text("computer", next.computer);
-  text("link", next.here ? "" : "Connected");
-  text("state", WORDS[s.phase]);
+  ui.classList.toggle("pc", next.here);
+  ui.classList.toggle("phone", !next.here);
+  ui.dataset.mode = busy ? s.phase : saved() ? "saved" : "ready";
+  q(".connect").classList.remove("offline");
+  q(".connect").classList.toggle("local", next.here && !next.phone_connected);
+  text("link", next.here && next.phone_connected ? "Phone connected" : next.computer);
+  q(".ind").textContent = saved() ? "Recording saved" : WORDS[s.phase];
+  if (previous && previous !== s.phase) {
+    if (s.phase === "recording" && ["idle", "starting"].includes(previous)) cue(true);
+    if (s.phase === "idle" && ["recording", "paused", "stopping"].includes(previous)) cue(false);
+  }
+  controls();
   tick();
-
+  syncAwake();
   const free = s.free === null ? null : Math.max(0, s.free - RESERVE);
   const room = free === null ? "" : span(free * 8 / next.bits);
-  const facts = [];
-  if (busy && s.width) facts.push(`${s.width} × ${s.height}, ${s.rate} fps`, amount(s.bytes) + (room && `, room for ${room}`));
-  else if (!busy) {
-    const wanted = CHOICES.source.find(([value]) => value === next.settings.source)[1];
-    facts.push(`${wanted}, ${next.settings.rate} fps`);
-    if (room) facts.push(`Room for ${room}`);
-  }
-  $("facts").replaceChildren(...facts.flatMap((fact, i) => i ? [make("br"), fact] : [fact]));
-
-  const main = $("main"), side = $("side");
-  main.lastElementChild.textContent = busy ? "Stop" : "Record";
-  main.disabled = s.phase === "starting" || s.phase === "stopping";
-  main.dataset.go = busy ? "stop" : "start";
-  side.hidden = s.phase !== "recording" && s.phase !== "paused";
-  side.dataset.go = s.phase === "paused" ? "resume" : "pause";
-  side.lastElementChild.textContent = s.phase === "paused" ? "Resume" : "Pause";
-  for (const button of [main, side]) button.setAttribute("aria-label", button.lastElementChild.textContent);
-  side.querySelector("path").setAttribute("d", ICONS[side.dataset.go]);
+  text("facts", [busy && s.width ? amount(s.bytes) : "", room && "Room for " + room].filter(Boolean).join(" · "));
 
   note(s);
   films(next);
@@ -423,6 +935,8 @@ function choose(tab, focus) {
     $(other.getAttribute("aria-controls")).hidden = !chosen;
   }
   if (focus) tab.focus();
+  tick();
+  syncPreview();
 }
 for (const tab of tabs) {
   tab.onclick = () => choose(tab);
@@ -432,19 +946,9 @@ for (const tab of tabs) {
     if (step) choose(open[(open.indexOf(tab) + step + open.length) % open.length], true);
   };
 }
-choose(tabs[0]);
+sessionButton.onclick = () => choose($("t-main"), true);
+choose($("t-main"));
 
-for (const button of [$("main"), $("side")]) {
-  button.onclick = async () => {
-    // The second tap of a double tap would stop what the first has started.
-    if (performance.now() - tapped < 700) return;
-    tapped = performance.now();
-    button.disabled = true;
-    try { await call("/api/" + button.dataset.go, {}); navigator.vibrate?.(30); }
-    catch { text("link", "No answer"); }
-    button.disabled = false;
-  };
-}
 for (const field of $("form").querySelectorAll("fieldset")) {
   const name = field.dataset.name;
   const box = make("div", { className: "choice" }, ...CHOICES[name].map(([value, label]) =>
@@ -497,7 +1001,7 @@ function device() {
 // home screen keeps working.
 async function settle({ here, name, id }) {
   const icon = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-  if (here || icon || !name) return;
+  if (here || icon || !name || state.status.phase !== "idle") return;
   if (location.hostname === name) {
     return tip("name", "Add this page to your home screen now. This address keeps working, even if your router gives the computer a new one. Remove an older icon.");
   }
@@ -505,7 +1009,7 @@ async function settle({ here, name, id }) {
     const home = `http://${name}:${location.port}`;
     const reply = await fetch(home + "/api/hello", { signal: AbortSignal.timeout(6000) });
     if ((await reply.json()).id !== id) throw new Error("another computer");
-    location.replace(`${home}/#key=${key}`);
+    if (state.status.phase === "idle" && !pending) location.replace(`${home}/#key=${key}`);
   } catch {
     tip("number", "This phone cannot find the computer by its name. An icon on the home screen works until your router gives the computer a new address. To avoid that, let the router always give it the same one.");
   }
@@ -544,7 +1048,7 @@ async function begin() {
       first = false;
     } catch (error) {
       if (error.message === "locked") return;
-      text("link", "Searching for the computer");
+      offline();
       version = null;
       await new Promise(done => setTimeout(done, 1500));
     }

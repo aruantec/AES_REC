@@ -30,9 +30,9 @@ use windows::{
         UI::{
             Shell::{FOLDERID_Videos, KF_FLAG_DEFAULT, SHGetKnownFolderPath, ShellExecuteW},
             WindowsAndMessaging::{
-                FindWindowW, GW_HWNDNEXT, GetClassNameW, GetForegroundWindow, GetWindow,
-                GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
-                SW_RESTORE, SW_SHOWNORMAL, SetForegroundWindow, ShowWindow,
+                FindWindowExW, FindWindowW, GW_HWNDNEXT, GetClassNameW, GetForegroundWindow,
+                GetWindow, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
+                IsWindowVisible, SW_RESTORE, SW_SHOWNORMAL, SetForegroundWindow, ShowWindow,
             },
         },
     },
@@ -200,7 +200,7 @@ pub fn open_window(page: &str) {
         let data = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
         let data = data.unwrap_or_else(config_folder).join("AruanREC");
         let options = HSTRING::from(format!(
-            "--app={page} --user-data-dir=\"{}\" --window-size=1080,760 \
+            "--app={page} --user-data-dir=\"{}\" --window-size=850,650 \
              --no-first-run --no-default-browser-check --disable-extensions \
              --disable-background-mode --disable-sync",
             data.join("Window").display()
@@ -217,6 +217,26 @@ pub fn open_window(page: &str) {
         if result.0 as usize <= 32 {
             open(page);
         }
+    }
+}
+
+/// The page closes its stream on visibilitychange. Also check the native
+/// window in case Edge suspends JavaScript before it can cancel the request.
+pub(super) fn controls_hidden() -> bool {
+    // SAFETY: All queries accept a disappearing window. A regular browser
+    // fallback has no app HWND and is governed by page visibility alone.
+    unsafe {
+        let Ok(window) = FindWindowW(w!("Chrome_WidgetWin_1"), w!("AruanREC")) else {
+            return false;
+        };
+        let mut cloaked = 0u32;
+        let _ = DwmGetWindowAttribute(
+            window,
+            DWMWA_CLOAKED,
+            (&raw mut cloaked).cast(),
+            size_of_val(&cloaked) as u32,
+        );
+        !IsWindowVisible(window).as_bool() || IsIconic(window).as_bool() || cloaked != 0
     }
 }
 
@@ -265,6 +285,9 @@ pub fn target(source: Source) -> Result<Target, String> {
         let monitor = MonitorFromWindow(window.unwrap_or_default(), MONITOR_DEFAULTTOPRIMARY);
         let single = Target::wanted(source);
         // On the whole screen, only a game that fills it gives the name.
+        if single && window.is_none() {
+            return Err("Open the game window before starting a game-only recording".into());
+        }
         let named = window.filter(|window| single || fills(*window, monitor));
         Ok(Target {
             monitor,
@@ -318,6 +341,57 @@ unsafe fn is_program(window: HWND) -> bool {
         // The settings page in the browser carries the name of the recorder.
         !shell.contains(&class.as_str()) && !title.is_empty() && !title.starts_with("AruanREC")
     }
+}
+
+/// Snapshot the selected display's usable area once for the whole recording.
+/// Coordinates are relative to the monitor, including on negatively placed displays.
+pub(super) fn work_area(monitor: HMONITOR) -> Result<(RECT, (u32, u32)), String> {
+    let mut info = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: Windows fills a correctly sized local structure. No handle is retained.
+    if !unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool() {
+        return Err("Cannot determine the work area of the selected display".into());
+    }
+    let full = info.rcMonitor;
+    let (width, height) = (full.right - full.left, full.bottom - full.top);
+    let mut work = info.rcWork;
+    // An auto-hidden taskbar need not reserve any space. Use its thickness
+    // even while it is tucked off-screen, so revealing it won't leak into video.
+    for class in [w!("Shell_TrayWnd"), w!("Shell_SecondaryTrayWnd")] {
+        let mut previous = HWND::default();
+        // SAFETY: Enumerate only shell bars and check each rectangle before use.
+        while let Ok(bar) = unsafe { FindWindowExW(None, Some(previous), class, None) } {
+            previous = bar;
+            let mut r = RECT::default();
+            if unsafe { GetWindowRect(bar, &mut r) }.is_err() {
+                continue;
+            }
+            let (w, h) = (r.right - r.left, r.bottom - r.top);
+            if w == width && r.left == full.left && h > 0 && h < height / 3 {
+                if r.top <= full.top && r.bottom > full.top {
+                    work.top = work.top.max(full.top + h);
+                } else if r.bottom >= full.bottom && r.top < full.bottom {
+                    work.bottom = work.bottom.min(full.bottom - h);
+                }
+            } else if h == height && r.top == full.top && w > 0 && w < width / 3 {
+                if r.left <= full.left && r.right > full.left {
+                    work.left = work.left.max(full.left + w);
+                } else if r.right >= full.right && r.left < full.right {
+                    work.right = work.right.min(full.right - w);
+                }
+            }
+        }
+    }
+    if work.right - work.left < 2 || work.bottom - work.top < 2 || width < 2 || height < 2 {
+        return Err("The display has no usable recording area".into());
+    }
+    work.left -= full.left;
+    work.right -= full.left;
+    work.top -= full.top;
+    work.bottom -= full.top;
+    Ok((work, (width as u32, height as u32)))
 }
 
 unsafe fn fills(window: HWND, monitor: HMONITOR) -> bool {

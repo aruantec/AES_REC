@@ -172,6 +172,9 @@ mod tray {
             }
         }));
 
+        if !std::env::args().any(|arg| arg == platform::BACKGROUND) {
+            platform::open_window(&server.local_page());
+        }
         let mut message = MSG::default();
         // SAFETY: The usual message loop with a structure of our own.
         while unsafe { GetMessageW(&mut message, None, 0, 0) }.as_bool() {

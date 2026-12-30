@@ -60,6 +60,11 @@ pub struct Status {
     pub width: u32,
     pub height: u32,
     pub rate: u32,
+    /// Snapshot of the format in use, even if the next take's settings change.
+    pub source: crate::settings::Source,
+    pub codec: crate::nal::Codec,
+    pub exclude_taskbar: bool,
+    pub cursor: bool,
     /// The running or the latest recording.
     pub file: Option<PathBuf>,
     /// Something the user should know about the latest recording.
@@ -115,6 +120,41 @@ impl Recorder {
         let _ = self.messages.send(Message::Command(command));
     }
 
+    /// Avoid the disk-space query in status() for each desktop preview frame.
+    #[cfg(windows)]
+    pub(crate) fn monitor(&self, budget: Duration) -> (Phase, Option<Vec<u8>>) {
+        let shared = self.shared.status.lock().unwrap();
+        let phase = shared.0.phase;
+        if phase == Phase::Recording
+            && let Some((_, counters)) = &shared.1
+        {
+            // Only the local socket thread waits. Never hold the control lock
+            // across a frame or block the recording worker on a slow client.
+            let counters = counters.clone();
+            drop(shared);
+            let slot = counters.monitor.lock().unwrap();
+            counters.want_monitor.store(true, Ordering::Relaxed);
+            let (mut slot, _) = counters
+                .monitor_ready
+                .wait_timeout_while(slot, budget, |frame| frame.is_none())
+                .unwrap();
+            return (phase, slot.take());
+        }
+        (phase, None)
+    }
+
+    #[cfg(windows)]
+    pub(crate) fn preview_source(&self) -> (crate::settings::Source, bool, bool) {
+        let shared = self.shared.status.lock().unwrap();
+        if shared.0.phase == Phase::Paused {
+            let s = &shared.0;
+            return (s.source, s.exclude_taskbar, s.cursor);
+        }
+        drop(shared);
+        let s = self.store.get().settings;
+        (s.source, s.exclude_taskbar, s.cursor)
+    }
+
     /// Saves a running recording and ends.
     pub fn quit(&self) {
         let (done, wait) = mpsc::channel();
@@ -160,6 +200,7 @@ impl Recorder {
 
 struct Active {
     number: u64,
+    paused: bool,
     capture: Box<dyn Capture>,
     timeline: Arc<Timeline>,
     counters: Arc<Counters>,
@@ -200,18 +241,20 @@ impl Control {
         match (command, &mut self.active) {
             (Command::Start, None) => self.start(),
             // Start continues a paused recording, it never begins a second one.
-            (Command::Resume | Command::Start, Some(active)) => {
+            (Command::Resume | Command::Start, Some(active)) if active.paused => {
+                active.paused = false;
                 active.timeline.resume(platform::now());
                 active.capture.resume();
                 self.phase(Phase::Recording, |_| ());
             }
-            (Command::Pause, Some(active)) => {
+            (Command::Pause, Some(active)) if !active.paused => {
+                active.paused = true;
                 active.timeline.pause(platform::now());
                 active.capture.pause();
                 self.phase(Phase::Paused, |_| ());
             }
             (Command::Stop, Some(_)) => self.stop(Notice::Saved),
-            (_, None) => {}
+            _ => {}
         }
     }
 
@@ -224,7 +267,13 @@ impl Control {
     }
 
     fn start(&mut self) {
-        self.phase(Phase::Starting, |status| status.notice = None);
+        self.phase(Phase::Starting, |status| {
+            *status = Status {
+                phase: Phase::Starting,
+                version: status.version,
+                ..Status::default()
+            };
+        });
         if let Err(text) = self.begin() {
             self.phase(Phase::Idle, |status| {
                 status.notice = Some(Notice::Failed(text));
@@ -283,6 +332,7 @@ impl Control {
         });
         let mut active = Active {
             number,
+            paused: false,
             capture,
             timeline: timeline.clone(),
             counters: counters.clone(),
@@ -290,6 +340,9 @@ impl Control {
         };
 
         platform::keep_awake(true);
+        if settings.sounds {
+            platform::cue(true);
+        }
         timeline.resume(platform::now());
         active.capture.resume();
         self.active = Some(active);
@@ -302,6 +355,10 @@ impl Control {
         } = format;
         self.phase(Phase::Recording, |status| {
             status.file = Some(path);
+            status.source = settings.source;
+            status.codec = settings.codec;
+            status.exclude_taskbar = settings.exclude_taskbar;
+            status.cursor = settings.cursor;
             (status.width, status.height, status.rate) = (width, height, rate);
         });
         Ok(())
@@ -317,6 +374,9 @@ impl Control {
         let captured = active.capture.finish();
         let written = active.writer.join();
         platform::keep_awake(false);
+        if self.recorder.store.get().settings.sounds {
+            platform::cue(false);
+        }
 
         // The first trouble is the interesting one.
         let trouble = match (captured, written) {

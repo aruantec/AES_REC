@@ -44,6 +44,7 @@ pub struct Server {
     pub store: Arc<Store>,
     /// The code of the phone that is being added.
     pairing: Mutex<Option<(String, Instant)>>,
+    last_phone: Mutex<Option<Instant>>,
     connections: AtomicUsize,
     port: u16,
     open: bool,
@@ -81,6 +82,7 @@ impl Server {
             recorder,
             store,
             pairing: Mutex::default(),
+            last_phone: Mutex::default(),
             connections: AtomicUsize::new(0),
             port: listener.local_addr()?.port(),
             open: config.remote,
@@ -137,6 +139,24 @@ impl Server {
         }
         let near = peer.is_loopback();
         let reply = match read(stream)? {
+            #[cfg(windows)]
+            Some(call)
+                if call.method == "GET"
+                    && call.path == "/api/desktop"
+                    && near
+                    && self.who(&call, near) == Some(Who::Here) =>
+            {
+                // This stream can show the desktop before recording. Only the
+                // authenticated loopback window may ever subscribe to it.
+                stream.set_write_timeout(Some(Duration::from_millis(750)))?;
+                stream.set_nodelay(true)?;
+                stream.write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n\
+                    Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\
+                    Cross-Origin-Resource-Policy: same-origin\r\nConnection: close\r\n\r\n",
+                )?;
+                return platform::desktop_preview(&self.recorder, stream);
+            }
             Some(call) => self.answer(&call, near),
             None => text("400 Bad Request", "This request is not understood"),
         };
@@ -209,6 +229,15 @@ impl Server {
 
     /// Waits for a change so that the page does not have to ask all the time.
     fn state(&self, call: &Call, who: Who) -> Reply {
+        // Even idle remotes poll every 20 seconds. Notify the PC on arrival
+        // without waking the other long polls on every request.
+        const RECENT: Duration = Duration::from_secs(35);
+        if who == Who::Phone {
+            let previous = self.last_phone.lock().unwrap().replace(Instant::now());
+            if previous.is_none_or(|t| t.elapsed() > RECENT) {
+                self.recorder.refresh();
+            }
+        }
         let known = call
             .query
             .split('&')
@@ -247,6 +276,14 @@ impl Server {
         if who == Who::Here {
             let names: Vec<_> = config.phones.iter().map(|p| &p.name).collect();
             state["phones"] = json!(names);
+            state["phone_connected"] = json!(
+                !config.phones.is_empty()
+                    && self
+                        .last_phone
+                        .lock()
+                        .unwrap()
+                        .is_some_and(|t| t.elapsed() <= RECENT)
+            );
             state["remote"] = json!(self.open);
             state["system"] = json!(platform::SYSTEM);
             state["autostart"] = json!(platform::autostart());
@@ -295,7 +332,7 @@ impl Server {
         let saved = self.store.change(|config| {
             let mut all = serde_json::to_value(&config.settings).ok()?;
             for (name, value) in changes {
-                // Where files are written is decided at the computer only.
+                // A paired phone can't extend its own access to the desktop.
                 if name == "folder" && who != Who::Here {
                     return None;
                 }
@@ -545,6 +582,15 @@ mod tests {
         assert_eq!(ask("POST", "/api/pair", "", &body).0, 403);
 
         assert_eq!(ask("GET", "/api/state", phone, "").0, 200);
+        assert_eq!(ask("GET", "/api/preview", "", "").0, 401);
+        assert_eq!(ask("GET", "/api/preview", phone, "").0, 404);
+        assert_eq!(ask("GET", "/api/desktop", phone, "").0, 404);
+        let preview = r#"{"allow_phone_preview":true}"#;
+        assert_eq!(ask("POST", "/api/settings", phone, preview).0, 400);
+        let switches = r#"{"keep_phone_awake":false,"exclude_taskbar":true,"sounds":false}"#;
+        assert_eq!(ask("POST", "/api/settings", phone, switches).0, 200);
+        let controls = store.get().settings;
+        assert!(controls.exclude_taskbar && !controls.keep_phone_awake && !controls.sounds);
         let rate = r#"{"rate":30}"#;
         assert_eq!(ask("POST", "/api/settings", phone, rate).0, 200);
         assert_eq!(store.get().settings.rate, 30);
